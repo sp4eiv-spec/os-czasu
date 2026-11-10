@@ -36,7 +36,11 @@ input[type=file]{display:none}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .tile{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .tile .k{color:var(--mut);font-size:12px}.tile .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}.tile .s{color:var(--mut);font-size:12px}
-#map{height:62vh;min-height:320px;border-radius:10px;border:1px solid var(--line)}
+#map{height:44vh;min-height:240px;border-radius:10px;border:1px solid var(--line)}
+#mapCard .play{margin-top:6px}#mapCard .chHdr{margin:6px 0 0;font-size:14px}#mapCard #chart .row{margin:2px 0!important}
+.chk{font-size:13px;white-space:nowrap;display:flex;align-items:center;gap:4px;margin-right:6px}
+.arr{width:14px;height:14px;display:flex;align-items:center;justify-content:center}.arr:before{content:"";border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:11px solid #fff;filter:drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1px #000)}
+.tl li.dayhdr{display:block;font-weight:700;padding:8px 0 4px;border-bottom:1px solid var(--line);color:var(--acc)}
 .legend{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
 .sw{display:inline-block;width:18px;height:5px;border-radius:3px;margin-right:4px;vertical-align:middle}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:middle;border:2px solid #fff;box-shadow:0 0 0 1px #0004}
@@ -91,6 +95,7 @@ svg{display:block;width:100%;height:auto}
       <input id="file" type="file" multiple accept=".gpx,.csv,.fit,.zip,.kml,.txt">
       <button id="bDrv">Dysk Google</button>
       <button id="bSum">Kalendarz</button>
+      <button id="bPer">Okres</button>
       <button id="bFind">Szukaj</button>
       <button id="bPlaces">Miejsca</button>
       <button id="bSet">Ustawienia</button>
@@ -305,7 +310,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="7.11.2026 09:40";
+const APPVER="10.11.2026 03:00";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -642,9 +647,9 @@ function refreshDays(sel,keep){
   if(!ks.length){$("view").innerHTML="";return;}
   cur=sel&&INDEX.days[sel]?sel:(cur&&INDEX.days[cur]?cur:ks[ks.length-1]);Sx.value=cur;show(cur,keep);
 }
-$("daySel").onchange=e=>{cur=e.target.value;show(cur);};
+$("daySel").onchange=e=>{cur=e.target.value;PERIOD=null;show(cur);};
 $("prev").onclick=()=>stepDay(1);$("next").onclick=()=>stepDay(-1);
-function stepDay(d){const Sx=$("daySel");const i=Sx.selectedIndex+d;if(i>=0&&i<Sx.options.length){Sx.selectedIndex=i;cur=Sx.value;show(cur);}}
+function stepDay(d){const Sx=$("daySel");const i=Sx.selectedIndex+d;if(i>=0&&i<Sx.options.length){Sx.selectedIndex=i;cur=Sx.value;PERIOD=null;show(cur);}}
 
 /* ================= import ================= */
 /* items: [{name, buf}] → zapis do dni; zwraca {keys, n, errs} */
@@ -676,10 +681,11 @@ let renderTok=0;
 async function show(k,keepView){
   $("sumView").style.display="none";$("view").style.display="";
   const tok=++renderTok;const V=$("view");
-  let d=null;try{d=await loadDay(k);}catch(e){}
+  let d=null;if(PERIOD)k="OKRES";
+  try{d=PERIOD?await periodDay(PERIOD.t0,PERIOD.t1):await loadDay(k);}catch(e){}
   if(tok!==renderTok)return;
-  if(!d){V.innerHTML='<div class="card note">Nie udało się wczytać dnia.</div>';return;}
-  const A=analyzeDay(d);curA=A;const {P,segs,events}=A;A.calls=dayCalls(k,P,segs);A.cross=await crossInfo(k,A);
+  if(!d){V.innerHTML=(PERIOD?periodBanner():"")+`<div class="card note">${PERIOD?"W wybranym okresie nie ma zapisanych danych.":"Nie udało się wczytać dnia."}</div>`;if(PERIOD)bindPeriodBanner();return;}
+  const A=PERIOD?analyze(d):analyzeDay(d);curA=A;const {P,segs,events}=A;A.calls=SHOWCALLS?dayCalls(k,P,segs):[];A.cross=PERIOD?{}:await crossInfo(k,A);
   const agg={};for(const c in CLS)agg[c]={t:0,d:0};let mx=null,mxAt=null;
   for(const s of segs){agg[s.c].t+=(s.t1-s.t0)/1000;agg[s.c].d+=s.d||0;if(s.max!=null&&s.c!=="stay"&&(mx==null||s.max>mx)){mx=s.max;mxAt=s.maxAt;}}
   const mov=["walk","run","bike","drive"];const mvT=mov.reduce((a,c)=>a+agg[c].t,0),mvD=mov.reduce((a,c)=>a+agg[c].d,0);
@@ -701,27 +707,31 @@ async function show(k,keepView){
   const ct=c=>c==="stay"?(oT>0?tile("Pobyty – inne miejsca",fmtDur(oT),oN+(oN===1?" miejsce":oN%10>=2&&oN%10<=4&&(oN%100<12||oN%100>14)?" miejsca":" miejsc"),"stay"):""):agg[c].t>0?tile(c==="drive"?"Jazda (pojazdem)":c==="walk"?"Pieszo":CLS[c].n,fmtDur(agg[c].t),fmtKm(agg[c].d),c):"";
   const foot=agg.walk.t+agg.run.t;
   const qual=`Punktów: ${nf0.format(P.length)} z ${nf0.format(A.nRaw)} (odrzucone: ${A.dropAcc} słaba dokładność, ${A.dropJump} skoki) · prędkość z odbiornika: ${nf0.format(A.dop*100)}% · z zegarka: ${nf0.format(A.watch*100)}%`;
-  let h=gapWarn(k,A)+`<div class="card"><div class="tiles">
+  let h=(PERIOD?periodBanner():"")+gapWarn(k,A)+`<div class="card"><div class="tiles">
     ${tile("W ruchu",fmtKm(mvD),fmtDur(mvT)+(agg.drive.t&&foot?`<br>autem ${fmtDur(agg.drive.t)} · pieszo ${fmtDur(foot)}`:""))}
     ${tile("Maks. prędkość",fmtV(mx),mxAt!=null?"o "+fmtTs(P[mxAt].t):"")}
     ${ct("drive")}${ct("walk")}${ct("run")}${ct("bike")}${placeTiles}${ct("stay")}
     ${tile("Zdarzenia",ec.brake+ec.accel+ec.corner,`<span class="dot" style="background:${EVC.brake}"></span>${ec.brake} <span class="dot" style="background:${EVC.accel}"></span>${ec.accel} <span class="dot" style="background:${EVC.corner}"></span>${ec.corner}`)}
   </div><p class="note" style="margin:8px 0 0">${qual}${A.dop<0.5?" · <b>zdarzenia jazdy wymagają prędkości z odbiornika (GPS Logger: CSV/GPX z polem speed, interwał 1 s)</b>":""}</p></div>`;
-  h+=`<div class="card"><div class="row" style="margin-bottom:8px"><b class="grow">Mapa</b>
+  h+=`<div class="card" id="mapCard"><div class="row" style="margin-bottom:6px"><b class="grow">Mapa</b>
+      <label class="chk"><input type="checkbox" id="cCalls" ${SHOWCALLS?"checked":""}> ☎ rozmowy</label>
       <select id="cMode"><option value="speed">Kolor: prędkość</option><option value="type">Kolor: rodzaj ruchu</option></select></div>
-    <div id="map"></div><div class="legend" id="legend"></div>
+    <div id="map"></div>
     <div class="play"><button id="pBtn" class="sm">▶</button><select id="pSpd"><option value="10">×10</option><option value="30" selected>×30</option><option value="60">×60</option><option value="300">×300</option></select>
-      <input id="pRng" type="range" min="0" max="1000" value="0"><span id="pInfo" class="note"></span></div></div>`;
-  h+=`<div class="card"><b>Prędkość${P.some(p=>p.hr!=null)?" i tętno":""}</b><div id="chart"></div></div>`;
+      <input id="pRng" type="range" min="0" max="1000" value="0"><span id="pInfo" class="note"></span></div>
+    <div class="chHdr"><b>Prędkość${P.some(p=>p.hr!=null)?" i tętno":""}</b></div><div id="chart"></div>
+    <div class="legend" id="legend"></div></div>`;
   h+=`<div class="card"><div class="row" style="margin-bottom:4px"><b class="grow">Oś czasu</b>
-      <button class="sm" id="eRap">Raport</button><button class="sm" id="eCsv">CSV</button><button class="sm" id="eGpx">GPX</button>${driveReady()?'<button class="sm" id="eDrv">Na Dysk</button>':""}<button class="sm" id="eDel">Usuń dzień</button></div><ul class="tl" id="tl"></ul></div>`;
+      <button class="sm" id="eRap">Raport</button>${PERIOD?"":`<button class="sm" id="eCsv">CSV</button><button class="sm" id="eGpx">GPX</button>${driveReady()?'<button class="sm" id="eDrv">Na Dysk</button>':""}<button class="sm" id="eDel">Usuń dzień</button>`}</div><ul class="tl" id="tl"></ul></div>`;
   h+=callsCard(A);
   let mv=null;const sy=window.scrollY;if(keepView&&MAP){mv={c:MAP.getCenter(),z:MAP.getZoom()};}
   if(MAP){MAP.remove();MAP=null;}
   V.innerHTML=h;
   $("cMode").value=colorMode;$("cMode").onchange=e=>{colorMode=e.target.value;drawTrack();};
+  $("cCalls").onchange=e=>{SHOWCALLS=e.target.checked;try{localStorage.setItem("osczasu-calls",SHOWCALLS?"1":"0");}catch(x){}show(cur,true);};
+  if(PERIOD)bindPeriodBanner();
   initMap();if(mv&&MAP){MAP.setView(mv.c,mv.z);_kb=true;}drawTrack();drawChart(!!mv);buildTimeline(d);setupPlay();bindCalls();if(mv)window.scrollTo(0,sy);
-  $("eRap").onclick=()=>dayReport(k);$("eCsv").onclick=()=>exportCSV(k,false);$("eGpx").onclick=()=>exportGPX(k,false);if($("eDrv"))$("eDrv").onclick=async()=>{try{await exportCSV(k,true);await exportGPX(k,true);}catch(e){msg("Dysk: "+e.message,true);}};$("eDel").onclick=()=>askDelete(k);
+  $("eRap").onclick=()=>dayReport(k);if($("eCsv"))$("eCsv").onclick=()=>exportCSV(k,false);if($("eGpx"))$("eGpx").onclick=()=>exportGPX(k,false);if($("eDrv"))$("eDrv").onclick=async()=>{try{await exportCSV(k,true);await exportGPX(k,true);}catch(e){msg("Dysk: "+e.message,true);}};if($("eDel"))$("eDel").onclick=()=>askDelete(k);
 }
 function initMap(){
   if(!window.L){$("map").innerHTML='<p class="note" style="padding:12px">Mapa niedostępna – biblioteka mapy nie wczytała się (brak internetu?). Oś czasu działa.</p>';return;}
@@ -750,6 +760,12 @@ function drawTrack(){
     if(c!==key){flush();run=run.length?[run[run.length-1]]:[[a.lat,a.lon]];key=c;}
     if(!run.length)run.push([a.lat,a.lon]);run.push([b.lat,b.lon]);}
   flush();
+  /* strzałki kierunku jazdy: co ok. 1/150 długości trasy (nie rzadziej niż co 250 m) */
+  {let tot=0;for(let i=1;i<P.length;i++){const sg=segs[segOf[i]];if(sg&&sg.c!=="stay"&&P[i].t-P[i-1].t<=15000)tot+=hav(P[i-1].lat,P[i-1].lon,P[i].lat,P[i].lon);}
+   const step=Math.max(250,tot/150);let acc=step/2;
+   for(let i=1;i<P.length-1;i++){const sg=segs[segOf[i]];if(!sg||sg.c==="stay"||P[i].t-P[i-1].t>15000)continue;acc+=hav(P[i-1].lat,P[i-1].lon,P[i].lat,P[i].lon);
+     if(acc<step)continue;acc=0;const a=P[i-1],b=P[i+1];const br=Math.atan2((b.lon-a.lon)*Math.cos(a.lat*D2R),b.lat-a.lat)/D2R;
+     L.marker([P[i].lat,P[i].lon],{icon:L.divIcon({className:"",html:`<div class="arr" style="transform:rotate(${br.toFixed(0)}deg)"></div>`,iconSize:[14,14],iconAnchor:[7,7]}),interactive:false,keyboard:false}).addTo(LAY);}}
   /* pobyty */
   let nr=0;const grp=[];
   segs.forEach(s=>{if(s.c!=="stay")return;nr++;let g=grp.find(g=>hav(g.lat,g.lon,s.lat,s.lon)<=40);if(!g){g={lat:s.lat,lon:s.lon,n:[]};grp.push(g);}g.n.push(nr);});
@@ -805,8 +821,9 @@ function getLive(){return new Promise(res=>{if(!navigator.geolocation)return res
   navigator.geolocation.getCurrentPosition(p=>{LIVE={t:Date.now(),lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};res(LIVE);},()=>res(null),{enableHighAccuracy:true,timeout:20000,maximumAge:0});});}
 const liveFresh=()=>LIVE&&Date.now()-LIVE.t<15*60000;
 function buildTimeline(d){
-  const {P,segs,events}=curA;const UL=$("tl");let nr=0;liveUsed=false;
+  const {P,segs,events}=curA;const UL=$("tl");let nr=0;liveUsed=false;let lastDay=null;
   segs.forEach((s,q)=>{
+    if(PERIOD&&dateKey(s.t0)!==lastDay){lastDay=dateKey(s.t0);const hd=document.createElement("li");hd.className="dayhdr";hd.textContent=dayLabel(lastDay);UL.appendChild(hd);}
     const li=document.createElement("li");li.dataset.q=q;const dur=(s.t1-s.t0)/1000;
     /* ostatni wpis dzisiejszego dnia: koniec nieznany, bo brak nowszych danych */
     const open=q===segs.length-1&&!s.gap&&dateKey(s.t1)===dateKey(Date.now());const C=curA.cross||{};
@@ -866,7 +883,7 @@ function drawChart(keep){
   let s=`<svg id="chSvg" viewBox="0 0 ${W} ${H}" style="touch-action:none;user-select:none">`;
   for(let v=0;v<=top;v+=st)s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-6}" y="${Y(v)+8}" text-anchor="end" class="axis">${v}</text>`;
   const span=(t1-t0)/3600000;const hs=[12,6,3,2,1,0.5,0.25,1/6,1/12,1/30,1/60].find(h=>span/h<=6&&span/h>=1.5)||1/60;
-  const d0=new Date(t0);d0.setMinutes(0,0,0);for(let t=d0.getTime();t<=t1;t+=hs*3600000)if(t>=t0)s+=`<line x1="${X(t)}" x2="${X(t)}" y1="${mt}" y2="${H-mb}" stroke="var(--line)" stroke-dasharray="2 6"/><text x="${X(t)}" y="${H-8}" text-anchor="middle" class="axis">${fmtT(t)}</text>`;
+  const d0=new Date(t0);d0.setMinutes(0,0,0);for(let t=d0.getTime();t<=t1;t+=hs*3600000)if(t>=t0)s+=`<line x1="${X(t)}" x2="${X(t)}" y1="${mt}" y2="${H-mb}" stroke="var(--line)" stroke-dasharray="2 6"/><text x="${X(t)}" y="${H-8}" text-anchor="middle" class="axis">${span>20?wdS(t)+" ":""}${fmtT(t)}</text>`;
   s+=`<text x="${ml}" y="24" class="axis">km/h</text>`;
   const stepI=Math.max(1,Math.floor((b-a)/2500));
   let run=[],key=null;const fl=()=>{if(run.length>1)s+=`<polyline fill="none" stroke="${key}" stroke-width="3" points="${run.join(" ")}"/>`;};
@@ -884,7 +901,7 @@ function drawChart(keep){
   s+=`<g id="chCur" style="display:none"><line id="chCl" y1="${mt}" y2="${H-mb}" stroke="#000" stroke-width="2"/><circle id="chCd" r="7" fill="#fff" stroke="#000" stroke-width="3"/>
     <rect id="chCb" y="2" height="30" rx="6" fill="#000" opacity=".85"/><text id="chCt" y="24" fill="#fff" font-size="20" font-weight="700" text-anchor="middle"></text></g>`;
   const zoomed=t1-t0<T1-T0-1000;
-  box.innerHTML=`<div class="row" style="margin-bottom:4px"><button class="sm" id="chP" title="powiększ">＋</button><button class="sm" id="chM" title="pomniejsz">－</button><button class="sm" id="chA">cały dzień</button><span class="note grow" id="chI">${fmtT(t0)}–${fmtT(t1)} · przesuń palcem po wykresie, aby zobaczyć godzinę i prędkość; dwa palce – powiększanie</span></div>`+s+"</svg>"+
+  box.innerHTML=`<div class="row" style="margin-bottom:4px"><button class="sm" id="chP" title="powiększ">＋</button><button class="sm" id="chM" title="pomniejsz">－</button><button class="sm" id="chA">cały dzień</button><span class="note grow" id="chI">${fmtT(t0)}–${fmtT(t1)} · przesuń palcem, 2 palce – powiększ</span></div>`+s+"</svg>"+
     (zoomed?`<input id="chR" type="range" min="0" max="1000" value="${Math.round((t0-T0)/((T1-T0)-(t1-t0))*1000)}" style="width:100%">`:"");
   const zoomAt=(f,tc)=>{const sp=(CHW.t1-CHW.t0)*f;tc=tc??(CHW.t0+CHW.t1)/2;const r=(tc-CHW.t0)/(CHW.t1-CHW.t0);CHW.t0=tc-sp*r;CHW.t1=CHW.t0+sp;
     if(CHW.t0<T0){CHW.t1+=T0-CHW.t0;CHW.t0=T0;}if(CHW.t1>T1){CHW.t0-=CHW.t1-T1;CHW.t1=T1;}drawChart(true);};
@@ -935,7 +952,7 @@ function setupPlay(){
   const upd=()=>{const p=at(tt);$("pInfo").textContent=fmtTs(tt)+" · "+(p.gap?"brak pomiaru":fmtV(p.v));rng.value=Math.round((tt-t0)/(t1-t0)*1000);
     if(MAP){if(!PLAYM)PLAYM=L.circleMarker([p.lat,p.lon],{radius:9,color:"#000",weight:3,fillColor:"#fff",fillOpacity:1}).addTo(MAP);else PLAYM.setLatLng([p.lat,p.lon]);}};
   /* kropka odtwarzania zawsze na środku mapy – przesuwa się mapa */
-  const center=()=>{if(MAP&&PLAYM)MAP.setView(PLAYM.getLatLng(),MAP.getZoom(),{animate:false});};
+  let zin=false;const center=()=>{if(MAP&&PLAYM){const z=zin?MAP.getZoom():Math.max(MAP.getZoom(),16);zin=true;MAP.setView(PLAYM.getLatLng(),z,{animate:false});}};
   PLAYM=null;rng.oninput=()=>{tt=t0+(t1-t0)*rng.value/1000;upd();center();};
   window.__seek=t=>{if(playing)return;tt=t;upd();center();};
   const loop=ts=>{if(!playing)return;const dt=last?ts-last:0;last=ts;tt+=dt*(+$("pSpd").value);if(tt>=t1){tt=t1;playing=false;$("pBtn").textContent="▶";}
@@ -962,7 +979,8 @@ function posAt(P,t){if(!P.length)return null;let lo=0,hi=P.length-1;
   if(g<=900000){const f=g?(t-a.t)/g:0;return{lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f,dt:Math.min(t-a.t,b.t-t)};}
   const n=t-a.t<b.t-t?a:b;return Math.abs(n.t-t)<=600000?{lat:n.lat,lon:n.lon,dt:Math.abs(n.t-t)}:null;}
 function dayCalls(k,P,segs){let nr=0;const stayNr=new Map();segs.forEach(s=>{if(s.c==="stay")stayNr.set(s,++nr);});
-  return CALLS.filter(c=>dateKey(c.t)===k).map(c=>{const p=posAt(P,c.t);const s=segs.find(s=>c.t>=s.t0&&c.t<=s.t1);
+  const inR=k==="OKRES"&&P.length?(c=>c.t>=P[0].t-600000&&c.t<=P[P.length-1].t+600000):(c=>dateKey(c.t)===k);
+  return CALLS.filter(inR).map(c=>{const p=posAt(P,c.t);const s=segs.find(s=>c.t>=s.t0&&c.t<=s.t1);
     return Object.assign({},c,p?{lat:p.lat,lon:p.lon,dt:p.dt}:{lat:null,lon:null},{seg:s?(s.c==="stay"?(stayKind(s.lat,s.lon).t==="POBYT"?"Pobyt ":"Postój ")+stayNr.get(s):s.gap?"brak danych GPS":CLS[s.c].n):""});});}
 function callPopup(c){const row=(k,v)=>`<tr><td style="color:#666;padding-right:8px">${k}</td><td><b>${v}</b></td></tr>`;
   const talk=c.d>0;
@@ -979,6 +997,32 @@ function callsCard(A){const C=A.calls||[];if(!C.length)return "";
 function bindCalls(){const C=(curA&&curA.calls)||[];document.querySelectorAll("#cl>li").forEach(li=>{const i=+li.dataset.c,c=C[i];
   if(c.lat!=null)fillAddr(li.querySelector("[data-a]"),c.lat,c.lon);
   li.onclick=()=>{const m=CALLM[i];if(!m||!MAP)return;MAP.setView(m.getLatLng(),17);m.openPopup();document.getElementById("map").scrollIntoView({block:"nearest",behavior:"smooth"});};});}
+
+/* ================= okres od–do (kilka dni lub część dnia) ================= */
+let PERIOD=null;let SHOWCALLS=true;try{SHOWCALLS=localStorage.getItem("osczasu-calls")!=="0";}catch(e){}
+const perFmt=t=>new Date(t).toLocaleString("pl-PL",{weekday:"short",day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
+async function periodDay(t0,t1){let k=dateKey(t0);const kEnd=dateKey(t1);const ph=[],w=[];let n=0;
+  while(k<=kEnd&&n<40){if(INDEX.days[k]){const d=await loadDay(k);if(d){for(const p of fromCols(d.phone,"phone"))if(p.t>=t0&&p.t<=t1)ph.push(p);for(const p of fromCols(d.watch,"watch"))if(p.t>=t0&&p.t<=t1)w.push(p);}}k=dayShift(k,1);n++;}
+  if(!ph.length&&!w.length)return null;return {date:"OKRES-"+t0+"-"+t1,phone:toCols(ph),watch:toCols(w)};}
+function periodBanner(){return `<div class="card" style="border:2px solid #1971c2"><div class="row"><span class="grow"><b>Okres:</b> ${perFmt(PERIOD.t0)} – ${perFmt(PERIOD.t1)}<br><span class="note">łącznie ${fmtDur((PERIOD.t1-PERIOD.t0)/1000)} · kafelki pokazują sumy z całego okresu</span></span>
+  <button class="sm" id="perEd">Zmień</button><button class="sm" id="perX">Zamknij</button></div></div>`;}
+function bindPeriodBanner(){if($("perEd"))$("perEd").onclick=periodDlg;if($("perX"))$("perX").onclick=()=>{PERIOD=null;show(cur);};}
+function periodDlg(){const loc=t=>{const d=new Date(t);return new Date(t-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+  const now=Date.now();const [y,m,dd]=(cur||dateKey(now)).split("-").map(Number);
+  const a0=PERIOD?PERIOD.t0:new Date(y,m-1,dd).getTime(),a1=PERIOD?PERIOD.t1:Math.min(now,new Date(y,m-1,dd,23,59).getTime());
+  dlg(`<h2>Okres od – do</h2><p class="note">Wybierz początek i koniec (data i godzina). Mapa, pobyty, oś czasu i kafelki pokażą cały ten okres i jego sumy.</p>
+    <label class="f">Od <input id="pFrom" type="datetime-local" value="${loc(a0)}"></label>
+    <label class="f">Do <input id="pTo" type="datetime-local" value="${loc(a1)}"></label>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0"><button class="sm" data-q="d">Dziś</button><button class="sm" data-q="y">Wczoraj</button><button class="sm" data-q="7">Ostatnie 7 dni</button><button class="sm" data-q="m">Ten miesiąc</button></div>
+    <div class="row"><span class="grow note">Najdłużej 31 dni.</span><button id="pX">Anuluj</button><button id="pOk" class="pri">Pokaż</button></div>`);
+  const setR=(f,t)=>{$("pFrom").value=loc(f);$("pTo").value=loc(t);};
+  document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{const n=new Date();const d0=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime();
+    const q=b.dataset.q;if(q==="d")setR(d0,Date.now());if(q==="y")setR(d0-86400000,d0-60000);if(q==="7")setR(d0-6*86400000,Date.now());if(q==="m")setR(new Date(n.getFullYear(),n.getMonth(),1).getTime(),Date.now());});
+  $("pX").onclick=closeDlg;
+  $("pOk").onclick=()=>{const f=new Date($("pFrom").value).getTime(),t=new Date($("pTo").value).getTime();
+    if(!(f<t)){msg("Koniec musi być później niż początek.",true);return;}if(t-f>31*86400000){msg("Okres może mieć najwyżej 31 dni.",true);return;}
+    PERIOD={t0:f,t1:t};closeDlg();$("sumView").style.display="none";$("view").style.display="";show("OKRES");window.scrollTo(0,0);};}
+$("bPer").onclick=periodDlg;
 /* ================= dialogi ================= */
 function dlg(html){$("dlgBox").innerHTML=html;$("dlg").classList.add("on");}
 function closeDlg(){$("dlg").classList.remove("on");}
@@ -1134,8 +1178,9 @@ $("bSum").onclick=()=>{
       rowsOut.push([k,dec(km("drive"),2),Math.round(t("drive")/60),s.trips||0,dec(s.max,0),dec(km("walk"),2),dec(km("run"),2),dec(km("bike"),2),s.ev?s.ev.brake:0,s.ev?s.ev.accel:0,s.ev?s.ev.corner:0]);}
     h+=`<tr><th>Razem</th><th>${nf1.format(T.dr)}</th><th>${fmtDur(T.tdr)}</th><th>${T.trips}</th><th>${fmtV(T.max)}</th><th>${nf1.format(T.wk)}</th><th>${nf1.format(T.rn)}</th><th>${T.b}</th><th>${T.a}</th><th>${T.c}</th></tr></table></div>
       <p class="note">Zestawienie pomocnicze (nie stanowi ewidencji przebiegu pojazdu). Kliknięcie dnia otwiera jego oś czasu.</p></div>`;
+    h+=`<div class="card" id="trSum"><b>Statystyki tras i prędkości</b><p class="note">liczenie…</p></div>`;
     h+=`<div class="card" id="plSum"><b>Czas w moich miejscach</b><p class="note">liczenie…</p></div>`;
-    V.innerHTML=h;window.__calRender=()=>render(m);placeSummary(m,rows);$("mSel").onchange=e=>render(e.target.value);$("mX").onclick=()=>{V.style.display="none";$("view").style.display="";};
+    V.innerHTML=h;window.__calRender=()=>render(m);routeStats(m,rows).then(()=>placeSummary(m,rows));$("mSel").onchange=e=>render(e.target.value);$("mX").onclick=()=>{V.style.display="none";$("view").style.display="";};
     $("mCsv").onclick=()=>out(`zestawienie-${m}.csv`,"\ufeff"+rowsOut.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv",driveReady());
     V.querySelectorAll("tr[data-k],.cd[data-k]").forEach(tr=>tr.onclick=()=>{V.style.display="none";$("view").style.display="";cur=tr.dataset.k;$("daySel").value=cur;show(cur);});};
   render(months[0]);
@@ -1370,12 +1415,12 @@ function gapWarn(k,A){const P=A.P;if(!P.length)return"";let h="";
 
 /* ================= 3. raport dnia ================= */
 function dayReport(k){const lines=[];const A=curA;
-  lines.push("OŚ CZASU – "+dayLabel(k));
+  lines.push("OŚ CZASU – "+(PERIOD?perFmt(PERIOD.t0)+" – "+perFmt(PERIOD.t1):dayLabel(k)));
   const agg={};for(const s of A.segs){if(s.gap)continue;agg[s.c]=agg[s.c]||{t:0,d:0,n:0};agg[s.c].t+=(s.t1-s.t0)/1000;agg[s.c].d+=s.d||0;agg[s.c].n++;}
   const sm=[];if(agg.drive)sm.push(`jazda ${fmtKm(agg.drive.d)} (${fmtDur(agg.drive.t)}, przejazdów: ${agg.drive.n})`);if(agg.walk)sm.push(`chód ${fmtKm(agg.walk.d)}`);if(agg.stay)sm.push(`pobyty: ${agg.stay.n}`);
   if(sm.length)lines.push("Podsumowanie: "+sm.join(", "));lines.push("");
   let pend=false;
-  document.querySelectorAll("#tl>li").forEach(li=>{const s=A.segs[+li.dataset.q];if(!s)return;const col=li.children[2];if(!col)return;
+  document.querySelectorAll("#tl>li").forEach(li=>{if(li.classList.contains("dayhdr")){lines.push("=== "+li.textContent+" ===");return;}const s=A.segs[+li.dataset.q];if(!s)return;const col=li.children[2];if(!col)return;
     const parts=[...col.children].filter(e=>!e.classList.contains("act")&&!e.classList.contains("badge")).map(e=>e.innerText.trim()).filter(Boolean);
     if(parts.some(t=>/ustalanie|szukanie adresu/.test(t)))pend=true;
     lines.push(`${fmtTs(s.t0)}–${fmtTs(s.t1)}  ${parts[0]||""}`);for(const t of parts.slice(1))for(const l of t.split("\n"))if(l.trim())lines.push("    "+l.trim());lines.push("");});
@@ -1409,5 +1454,34 @@ async function placeSummary(m,rows){const el=$("plSum");if(!el)return;const agg=
   el.innerHTML=h;
   U.forEach((c,i)=>{const e=el.querySelector(`[data-u="${i}"]`);if(e)fillAddr(e,c.lat,c.lon);});
   el.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{const c=U[+b.dataset.n];namePlace({lat:c.lat,lon:c.lon,spread:30});});}
+
+/* ================= statystyki miesięczne tras i prędkości ================= */
+async function routeStats(m,rows){const el=$("trSum");if(!el)return;
+  const BIN=[[0,50,"do 50 km/h"],[50,70,"50–70"],[70,90,"70–90"],[90,120,"90–120"],[120,140,"120–140"],[140,999,"ponad 140"]];
+  const bt=BIN.map(()=>0);let km=0,t=0,trips=0,mx=null,mxAt=null,days=0,long=null,kmW=0,tW=0,over130=0,night=0;const perDay=[];
+  for(const k of rows){const d=await loadDay(k);if(!d)continue;const A=analyzeDay(d);const P=A.P;let dk=0,dt=0;
+    for(const s of A.segs){if(s.c==="walk"||s.c==="run"){kmW+=(s.d||0)/1000;tW+=(s.t1-s.t0)/1000;}
+      if(s.c!=="drive")continue;trips++;const sk=(s.d||0)/1000,st=(s.t1-s.t0)/1000;km+=sk;t+=st;dk+=sk;dt+=st;
+      if(s.max!=null&&(mx==null||s.max>mx)){mx=s.max;mxAt=s.maxAt!=null&&P[s.maxAt]?P[s.maxAt].t:null;}
+      if(!long||sk>long.km)long={km:sk,t:st,t0:s.t0,t1:s.t1,a:[s.lat,s.lon],b:[s.lat2,s.lon2]};
+      for(let i=s.i0+1;i<=s.i1;i++){const g=(P[i].t-P[i-1].t)/1000;if(g>15)continue;const v=(P[i].v+P[i-1].v)/2;const j=BIN.findIndex(b=>v>=b[0]&&v<b[1]);if(j>=0)bt[j]+=g;
+        if(v>130)over130+=hav(P[i-1].lat,P[i-1].lon,P[i].lat,P[i].lon)/1000;const hh=new Date(P[i].t).getHours();if(hh>=22||hh<6)night+=hav(P[i-1].lat,P[i-1].lon,P[i].lat,P[i].lon)/1000;}}
+    if(dk>0){days++;perDay.push({k,km:dk,t:dt});}}
+  if(!$("trSum"))return;
+  if(!trips){el.innerHTML=`<b>Statystyki tras i prędkości</b><p class="note">W tym miesiącu nie ma zapisanych przejazdów.</p>`;return;}
+  const tb=bt.reduce((a,b)=>a+b,0)||1;const best=perDay.slice().sort((a,b)=>b.km-a.km)[0];
+  const row=(a,b)=>`<tr><td>${a}</td><td><b>${b}</b></td></tr>`;
+  let h=`<b>Statystyki tras i prędkości</b><div class="scroll"><table>`+
+    row("Przejechane autem",`${nf1.format(km)} km`)+row("Czas jazdy",fmtDur(t))+row("Średnia prędkość w jeździe",`${nf0.format(t?km/(t/3600):0)} km/h`)+
+    row("Prędkość maksymalna",mx!=null?`${fmtV(mx)} <span class="note">(${mxAt?dayLabel(dateKey(mxAt))+" "+fmtT(mxAt):""})</span>`:"–")+
+    row("Przejazdy",`${trips} · w ${days} ${days===1?"dniu":"dniach"}`)+row("Średnio na dzień z jazdą",`${nf1.format(km/days)} km · ${fmtDur(t/days)}`)+
+    row("Najwięcej w jednym dniu",`${nf1.format(best.km)} km <span class="note">(${dayLabel(best.k)})</span>`)+
+    row("Najdłuższy przejazd",`${nf1.format(long.km)} km · ${fmtDur(long.t)} <span class="note">(${dayLabel(dateKey(long.t0))} ${fmtT(long.t0)}–${fmtT(long.t1)})</span><br><span class="note" id="trA">…</span> → <span class="note" id="trB">…</span>`)+
+    row("Powyżej 130 km/h",`${nf1.format(over130)} km`)+row("Jazda nocą (22–6)",`${nf1.format(night)} km`)+
+    row("Pieszo",`${nf1.format(kmW)} km · ${fmtDur(tW)}`)+`</table></div>
+    <p style="margin:10px 0 4px"><b>Czas jazdy według prędkości</b></p>`+
+    BIN.map((b,i)=>`<div class="row" style="gap:6px;margin:3px 0"><span style="width:92px" class="note">${b[2]}</span><span class="grow" style="background:var(--line);border-radius:4px;height:14px;position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:${(bt[i]/tb*100).toFixed(1)}%;background:${VCOL[Math.min(VCOL.length-1,[2,3,4,5,6,7][i])]};border-radius:4px"></span></span><span style="width:110px;text-align:right" class="note">${fmtDur(bt[i])} · ${nf0.format(bt[i]/tb*100)}%</span></div>`).join("")+
+    `<p class="note">Średnia liczona z czasu jazdy (bez postojów). Zestawienie pomocnicze, nie jest ewidencją przebiegu pojazdu.</p>`;
+  el.innerHTML=h;fillAddr($("trA"),long.a[0],long.a[1]);if(long.b[0]!=null)fillAddr($("trB"),long.b[0],long.b[1]);}
 </script>
 </body></html>
