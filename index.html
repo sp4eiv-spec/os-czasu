@@ -434,7 +434,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 01:30";
+const APPVER="5.12.2026 01:45";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -1765,7 +1765,7 @@ function histShow(c){const R=$("hRes");const H=c.hits.slice().sort((a,b)=>b.t0-a
 const PHF="Oś czasu – telefon";
 const PHC=new Map();
 const PHDD=new Set(["hr","rhr","gsen","gstp","kcal","spo2","hrv","odd","trening"]);
-function phDedup(arr){const m=new Map();const out=[];for(const e of arr){if(PHDD.has(e.ty)){const key=e.ty+"|"+e.t;if(m.has(key)){out[m.get(key)]=e;continue;}m.set(key,out.length);}out.push(e);}return out;}
+function phDedup(arr){const m=new Map();const out=[];for(const e of arr){if(PHDD.has(e.ty)){if(e.ty==="gstp"||e.ty==="kcal")e.t=Math.floor(e.t/36e5)*36e5;const key=e.ty+"|"+e.t;if(m.has(key)){out[m.get(key)]=e;continue;}m.set(key,out.length);}out.push(e);}return out;}
 async function phDay(k){if(PHC.has(k))return PHC.get(k);let a=null;try{a=IDB?await kvGet("ph:"+k):null;}catch(e){}a=phDedup(a||[]);PHC.set(k,a);return a;}
 /* pobranie danych z Dysku – wywoływane z synchronizacji */
 async function phoneSync(interactive){let n=0;
