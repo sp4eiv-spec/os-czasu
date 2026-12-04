@@ -28,7 +28,9 @@ button,.btn{background:var(--card);border:1px solid var(--line);border-radius:9p
 button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button.sm{padding:4px 9px;font-size:13px}
 button:disabled{opacity:.45}
-select,input[type=number],input[type=text],textarea{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 8px}
+select,input[type=number],input[type=text],input[type=search],input[type=datetime-local],input[type=date],input[type=time],textarea{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:9px;padding:7px 8px}
+:root{color-scheme:light}@media (prefers-color-scheme:dark){:root{color-scheme:dark}}
+input::-webkit-calendar-picker-indicator{filter:none;opacity:.9;cursor:pointer}@media (prefers-color-scheme:dark){input::-webkit-calendar-picker-indicator{filter:invert(1)}}
 input[type=file]{display:none}
 .note{font-size:13px;color:var(--mut)}
 .msg{font-size:13px;padding:8px 10px;border-radius:9px;background:color-mix(in srgb,var(--acc) 12%,transparent);margin:8px 0 0;display:none}
@@ -97,6 +99,7 @@ svg{display:block;width:100%;height:auto}
       <button id="bSum">Kalendarz</button>
       <button id="bPer">Okres</button>
       <button id="bFind">Szukaj</button>
+      <button id="bHist">Historia pobytów</button>
       <button id="bPlaces">Miejsca</button>
       <button id="bSet">Ustawienia</button>
       <button id="bBak">Kopia</button>
@@ -310,7 +313,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="10.11.2026 03:00";
+const APPVER="4.12.2026 00:30";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -447,7 +450,7 @@ function analyze(d){
   res.segs=segs;
   res.events=detectEvents(P);
   for(const e of res.events){const s=segs.find(s=>e.t>=s.t0&&e.t<=s.t1);if(s){(s.ev=s.ev||{brake:0,accel:0,corner:0})[e.type]++;}}
-  for(const s of segs)if(s.c==="drive")s.score=s.dopShare>=0.5?score(s):null;
+  for(const s of segs)if(s.c==="drive"){s.score=styleScore(s,P);s.scoreFull=s.dopShare>=0.5;}
   return res;
 }
 function applyEdits(d,segs,P){
@@ -506,6 +509,17 @@ function detectEvents(P){
       v0:P[Math.max(0,e.i0-1)].vr,v1:P[e.i1].vr};});
 }
 /* ocena umowna: 100 − 10×hamowanie − 8×przyspieszenie − 5×zakręt − 2×min powyżej progu dużej prędkości */
+/* styl jazdy 0–100%: 100% = płynna, bezpieczna jazda. Kary na 100 km (przejazdy krótsze niż 5 km liczone jak 5 km):
+   gwałtowne hamowanie 10, gwałtowne przyspieszenie 8, ostry zakręt 5, wyraźna zmiana prędkości (≥ 8 km/h na sekundę) 1,5,
+   każdy km powyżej 130 km/h 3, powyżej 150 km/h dodatkowo 10. Wynik = 100 · e^(−kary/200). */
+function styleScore(s,P){const km=Math.max(5,(s.d||0)/1000);const e=s.ev||{brake:0,accel:0,corner:0};let mod=0,o130=0,o150=0;
+  for(let i=s.i0+1;i<=s.i1;i++){const dt=(P[i].t-P[i-1].t)/1000;if(dt<=0||dt>10)continue;
+    if(Math.abs((P[i].v-P[i-1].v)/dt)>=8)mod++;const dk=hav(P[i-1].lat,P[i-1].lon,P[i].lat,P[i].lon)/1000;if(P[i].v>130)o130+=dk;if(P[i].v>150)o150+=dk;}
+  const pen=e.brake*10+e.accel*8+e.corner*5+mod*1.5+o130*3+o150*10;s.styleParts={mod,o130,o150};
+  return Math.max(0,Math.min(100,Math.round(100*Math.exp(-(pen/km*100)/200))));}
+const scoreCol=v=>v==null?"var(--mut)":v>=85?"#2f9e44":v>=65?"#e0a800":v>=40?"#e8590c":"#c92a2a";
+const scoreTxt=v=>v>=85?"płynna, bezpieczna":v>=65?"poprawna":v>=40?"nerwowa":v>=20?"agresywna":"skrajnie zła";
+function dayStyle(segs){let w=0,s=0;for(const g of segs)if(g.c==="drive"&&g.score!=null){const k=Math.max(0.5,(g.d||0)/1000);w+=k;s+=g.score*k;}return w?Math.round(s/w):null;}
 function score(s){const e=s.ev||{brake:0,accel:0,corner:0};return Math.max(0,Math.round(100-10*e.brake-8*e.accel-5*e.corner-2*(s.hiT||0)/60));}
 function summary(d){const a=analyzeDay(d);const o={km:{},t:{},trips:0,ev:{brake:0,accel:0,corner:0},max:null};
   for(const s of a.segs){o.km[s.c]=(o.km[s.c]||0)+(s.d||0);o.t[s.c]=(o.t[s.c]||0)+(s.t1-s.t0)/1000;
@@ -693,17 +707,21 @@ async function show(k,keepView){
   const tile=(k,v,s,c)=>`<div class="tile"><div class="k">${c?`<span class="sw" style="background:${ccol(c)}"></span>`:""}${k}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:""}</div>`;
   /* pobyty: osobno dom i każde nazwane miejsce, reszta jako „Pobyt (inne miejsca)” */
   const pAgg=new Map();let oT=0,oN=0;
-  /* kafelki tylko dla domu i pracy; każde inne miejsce (także nazwane) trafia do „Pobyty – inne miejsca” */
-  const grpOf=p=>(p.kind==="Dom"||/^dom\b/i.test(p.name.trim()))?"Dom":(p.kind==="Praca"||/^praca\b/i.test(p.name.trim()))?"Praca":null;
+  /* kafelki: Dom, Praca, KPP Kętrzyn – ostatni pobyt w całości (także przez północ) i suma czasu w tym dniu */
+  const grpOf=p=>{const n=p.name.trim();return (p.kind==="Dom"||/^dom\b/i.test(n))?"Dom":/kpp\s*k[eę]trzyn/i.test(n)?"KPP Kętrzyn":(p.kind==="Praca"||/^praca\b/i.test(n))?"Praca":null;};
   for(let q=0;q<segs.length;q++){const s=segs[q];if(s.c!=="stay")continue;const pl=placeAt(s.lat,s.lon);const dt=(s.t1-s.t0)/1000;const g=pl&&grpOf(pl.p);
-    if(g){const a=pAgg.get(g)||{g,t:0,n:0,ext:0,since:null,now:false};a.t+=dt;a.n++;
-      /* rzeczywisty czas pobytu: początek z poprzedniego dnia i (przy potwierdzonym położeniu) do teraz */
-      if(q===0&&A.cross&&A.cross.prev){a.ext+=(s.t0-A.cross.prev.t0)/1000;a.since=A.cross.prev.t0;}
-      if(q===segs.length-1&&liveFresh()&&LIVE.t>s.t1&&hav(LIVE.lat,LIVE.lon,s.lat,s.lon)<=Math.max(60,LIVE.acc*1.5)){a.ext+=(LIVE.t-s.t1)/1000;a.now=true;}
-      pAgg.set(g,a);}else{oT+=dt;oN++;}}
-  const placeTiles=["Dom","Praca"].filter(g=>pAgg.has(g)).map(g=>{const a=pAgg.get(g);
-    const sub=[a.since?`od ${wdS(a.since)} ${fmtT(a.since)}`:"",a.ext?`w tym dniu ${fmtDur(a.t)}`:"",a.now?"do teraz":"",a.n>1?a.n+" razy":""].filter(Boolean).join(" · ");
-    return tile(g,fmtDur(a.t+a.ext),sub,"stay");}).join("");
+    if(g){const a=pAgg.get(g)||{g,t:0,n:0};a.t+=dt;a.n++;
+      let st=s.t0,en=s.t1,open=false,live=false;
+      if(q===0&&A.cross&&A.cross.prev)st=A.cross.prev.t0;
+      if(q===segs.length-1){if(A.cross&&A.cross.next){en=A.cross.next.t1;open=A.cross.next.open;}
+        else if(liveFresh()&&LIVE.t>s.t1&&hav(LIVE.lat,LIVE.lon,s.lat,s.lon)<=Math.max(60,LIVE.acc*1.5)){en=LIVE.t;live=true;a.t+=(LIVE.t-s.t1)/1000;}
+        else if(dateKey(s.t1)===dateKey(Date.now()))open=true;}
+      a.last={st,en,open,live};pAgg.set(g,a);}else{oT+=dt;oN++;}}
+  const dw=t=>dateKey(t)===dateKey(Date.now())?"dziś":dateKey(t)===dayShift(dateKey(Date.now()),-1)?"wczoraj":wdS(t)+" "+new Date(t).toLocaleDateString("pl-PL",{day:"numeric",month:"numeric"});
+  const placeTiles=["Dom","Praca","KPP Kętrzyn"].filter(g=>pAgg.has(g)).map(g=>{const a=pAgg.get(g),L=a.last;
+    return `<div class="tile"><div class="k"><span class="sw" style="background:${ccol("stay")}"></span>${g}</div>
+      <div class="v">${fmtDur(a.t)}</div><div class="s">w tym dniu${a.n>1?" · "+a.n+" razy":""}</div>
+      <div class="s" style="margin-top:4px">ostatni pobyt: <b>${L.open?"co najmniej ":""}${fmtDur((L.en-L.st)/1000)}</b><br>${dw(L.st)} ${fmtT(L.st)} – ${L.live?"teraz "+fmtT(L.en):L.open?"nadal":dw(L.en)+" "+fmtT(L.en)}</div></div>`;}).join("");
   const ct=c=>c==="stay"?(oT>0?tile("Pobyty – inne miejsca",fmtDur(oT),oN+(oN===1?" miejsce":oN%10>=2&&oN%10<=4&&(oN%100<12||oN%100>14)?" miejsca":" miejsc"),"stay"):""):agg[c].t>0?tile(c==="drive"?"Jazda (pojazdem)":c==="walk"?"Pieszo":CLS[c].n,fmtDur(agg[c].t),fmtKm(agg[c].d),c):"";
   const foot=agg.walk.t+agg.run.t;
   const qual=`Punktów: ${nf0.format(P.length)} z ${nf0.format(A.nRaw)} (odrzucone: ${A.dropAcc} słaba dokładność, ${A.dropJump} skoki) · prędkość z odbiornika: ${nf0.format(A.dop*100)}% · z zegarka: ${nf0.format(A.watch*100)}%`;
@@ -711,6 +729,7 @@ async function show(k,keepView){
     ${tile("W ruchu",fmtKm(mvD),fmtDur(mvT)+(agg.drive.t&&foot?`<br>autem ${fmtDur(agg.drive.t)} · pieszo ${fmtDur(foot)}`:""))}
     ${tile("Maks. prędkość",fmtV(mx),mxAt!=null?"o "+fmtTs(P[mxAt].t):"")}
     ${ct("drive")}${ct("walk")}${ct("run")}${ct("bike")}${placeTiles}${ct("stay")}
+    ${(()=>{const ds=dayStyle(segs);return ds==null?"":`<div class="tile"><div class="k">Styl jazdy</div><div class="v" style="color:${scoreCol(ds)}">${ds}%</div><div class="s">${scoreTxt(ds)}</div></div>`;})()}
     ${tile("Zdarzenia",ec.brake+ec.accel+ec.corner,`<span class="dot" style="background:${EVC.brake}"></span>${ec.brake} <span class="dot" style="background:${EVC.accel}"></span>${ec.accel} <span class="dot" style="background:${EVC.corner}"></span>${ec.corner}`)}
   </div><p class="note" style="margin:8px 0 0">${qual}${A.dop<0.5?" · <b>zdarzenia jazdy wymagają prędkości z odbiornika (GPS Logger: CSV/GPX z polem speed, interwał 1 s)</b>":""}</p></div>`;
   h+=`<div class="card" id="mapCard"><div class="row" style="margin-bottom:6px"><b class="grow">Mapa</b>
@@ -844,7 +863,7 @@ function buildTimeline(d){
     else{const avg=dur>0?s.d/dur*3.6:null;const e=s.ev||{brake:0,accel:0,corner:0};
       body=`<div class="ti"><span class="pill" style="background:${ccol(s.c)}">${CLS[s.c].n.toUpperCase()}</span> ${fmtKm(s.d)} · ${durTxt}</div><div class="ad" data-a></div><div class="ad" data-b>${open?"do: — (jeszcze w trasie lub brak nowszych danych)":""}</div>${(s.d||0)>=300?'<div class="ad" data-tw></div>':""}
         <div class="de">${span} · śr. ${fmtV(avg)} · maks. ${fmtV(s.max)}${s.hr?" · tętno śr. "+nf0.format(s.hr)+", maks. "+nf0.format(s.hrMax):""}${s.hiT>0?" · > "+S.high+" km/h: "+fmtKm(s.hiD):""}</div>`+
-        (s.c==="drive"?`<div class="ev"><span class="dot" style="background:${EVC.brake}"></span>${e.brake} <span class="dot" style="background:${EVC.accel}"></span>${e.accel} <span class="dot" style="background:${EVC.corner}"></span>${e.corner} · ocena ${s.score!=null?s.score+"/100":"— (brak prędkości z odbiornika)"}</div>`:"");}
+        (s.c==="drive"?`<div class="ev"><span class="dot" style="background:${EVC.brake}"></span>${e.brake} <span class="dot" style="background:${EVC.accel}"></span>${e.accel} <span class="dot" style="background:${EVC.corner}"></span>${e.corner} · styl jazdy <b style="color:${scoreCol(s.score)}">${s.score}%</b> <span class="note">(${scoreTxt(s.score)}${s.scoreFull?"":"; bez oceny hamowań – zapis rzadszy niż co 1 s"})</span></div>`:"");}
     const sc=(curA.calls||[]).map((c,i)=>({c,i})).filter(o=>o.c.t>=s.t0&&o.c.t<=s.t1);
     if(sc.length)body+=`<div class="de">`+sc.map(o=>`<span class="cl1" data-ci="${o.i}"><span class="call sm" style="background:${CALLC[o.c.ty]||CALLC[3]}">☎</span> ${fmtT(o.c.t)} ${esc(o.c.nm||o.c.n||"nieznany numer")}${o.c.d>0?" ("+fmtDur(o.c.d)+")":" – "+(CALLN[o.c.ty]||"").toLowerCase()}</span>`).join(" ")+`</div>`;
     if(s.note)body+=`<div class="de">📝 ${esc(s.note)}</div>`;
@@ -1458,10 +1477,11 @@ async function placeSummary(m,rows){const el=$("plSum");if(!el)return;const agg=
 /* ================= statystyki miesięczne tras i prędkości ================= */
 async function routeStats(m,rows){const el=$("trSum");if(!el)return;
   const BIN=[[0,50,"do 50 km/h"],[50,70,"50–70"],[70,90,"70–90"],[90,120,"90–120"],[120,140,"120–140"],[140,999,"ponad 140"]];
-  const bt=BIN.map(()=>0);let km=0,t=0,trips=0,mx=null,mxAt=null,days=0,long=null,kmW=0,tW=0,over130=0,night=0;const perDay=[];
+  const bt=BIN.map(()=>0);let scW=0,scS=0,best2=null,worst=null;let km=0,t=0,trips=0,mx=null,mxAt=null,days=0,long=null,kmW=0,tW=0,over130=0,night=0;const perDay=[];
   for(const k of rows){const d=await loadDay(k);if(!d)continue;const A=analyzeDay(d);const P=A.P;let dk=0,dt=0;
     for(const s of A.segs){if(s.c==="walk"||s.c==="run"){kmW+=(s.d||0)/1000;tW+=(s.t1-s.t0)/1000;}
       if(s.c!=="drive")continue;trips++;const sk=(s.d||0)/1000,st=(s.t1-s.t0)/1000;km+=sk;t+=st;dk+=sk;dt+=st;
+      if(s.score!=null){const w=Math.max(0.5,sk);scW+=w;scS+=s.score*w;if(sk>=2){if(!worst||s.score<worst.v)worst={v:s.score,t0:s.t0,km:sk};if(!best2||s.score>best2.v)best2={v:s.score,t0:s.t0,km:sk};}}
       if(s.max!=null&&(mx==null||s.max>mx)){mx=s.max;mxAt=s.maxAt!=null&&P[s.maxAt]?P[s.maxAt].t:null;}
       if(!long||sk>long.km)long={km:sk,t:st,t0:s.t0,t1:s.t1,a:[s.lat,s.lon],b:[s.lat2,s.lon2]};
       for(let i=s.i0+1;i<=s.i1;i++){const g=(P[i].t-P[i-1].t)/1000;if(g>15)continue;const v=(P[i].v+P[i-1].v)/2;const j=BIN.findIndex(b=>v>=b[0]&&v<b[1]);if(j>=0)bt[j]+=g;
@@ -1472,6 +1492,8 @@ async function routeStats(m,rows){const el=$("trSum");if(!el)return;
   const tb=bt.reduce((a,b)=>a+b,0)||1;const best=perDay.slice().sort((a,b)=>b.km-a.km)[0];
   const row=(a,b)=>`<tr><td>${a}</td><td><b>${b}</b></td></tr>`;
   let h=`<b>Statystyki tras i prędkości</b><div class="scroll"><table>`+
+    (scW?row("Styl jazdy (średnio)",`<span style="color:${scoreCol(Math.round(scS/scW))}">${Math.round(scS/scW)}%</span> <span class="note">${scoreTxt(Math.round(scS/scW))}</span>`+
+      (worst?`<br><span class="note">najsłabszy przejazd: ${worst.v}% (${dayLabel(dateKey(worst.t0))} ${fmtT(worst.t0)}, ${nf1.format(worst.km)} km)</span>`:"")):"")+
     row("Przejechane autem",`${nf1.format(km)} km`)+row("Czas jazdy",fmtDur(t))+row("Średnia prędkość w jeździe",`${nf0.format(t?km/(t/3600):0)} km/h`)+
     row("Prędkość maksymalna",mx!=null?`${fmtV(mx)} <span class="note">(${mxAt?dayLabel(dateKey(mxAt))+" "+fmtT(mxAt):""})</span>`:"–")+
     row("Przejazdy",`${trips} · w ${days} ${days===1?"dniu":"dniach"}`)+row("Średnio na dzień z jazdą",`${nf1.format(km/days)} km · ${fmtDur(t/days)}`)+
@@ -1483,5 +1505,70 @@ async function routeStats(m,rows){const el=$("trSum");if(!el)return;
     BIN.map((b,i)=>`<div class="row" style="gap:6px;margin:3px 0"><span style="width:92px" class="note">${b[2]}</span><span class="grow" style="background:var(--line);border-radius:4px;height:14px;position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:${(bt[i]/tb*100).toFixed(1)}%;background:${VCOL[Math.min(VCOL.length-1,[2,3,4,5,6,7][i])]};border-radius:4px"></span></span><span style="width:110px;text-align:right" class="note">${fmtDur(bt[i])} · ${nf0.format(bt[i]/tb*100)}%</span></div>`).join("")+
     `<p class="note">Średnia liczona z czasu jazdy (bez postojów). Zestawienie pomocnicze, nie jest ewidencją przebiegu pojazdu.</p>`;
   el.innerHTML=h;fillAddr($("trA"),long.a[0],long.a[1]);if(long.b[0]!=null)fillAddr($("trB"),long.b[0],long.b[1]);}
+
+/* ================= historia pobytów w miejscu ================= */
+const normPL=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ł/g,"l").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
+const OSMPL={fuel:"stacja paliw",supermarket:"sklep",convenience:"sklep",police:"policja",fire_station:"straż pożarna",hospital:"szpital",pharmacy:"apteka",school:"szkoła",church:"kościół",place_of_worship:"kościół",restaurant:"restauracja",fast_food:"bar",cafe:"kawiarnia",bank:"bank",post_office:"poczta",townhall:"urząd",parking:"parking",house:"budynek",residential:"ulica",tertiary:"ulica",secondary:"droga",primary:"droga",village:"wieś",hamlet:"przysiółek",town:"miasto",city:"miasto",suburb:"dzielnica",isolated_dwelling:"osada"};
+const AREAR={city:5000,town:2000,village:900,hamlet:500,suburb:900,quarter:700,neighbourhood:500,isolated_dwelling:250,locality:400};
+let HSTAYS=null;
+async function allStays(){if(HSTAYS&&HSTAYS.n===Object.keys(INDEX.days).length&&Date.now()-HSTAYS.at<120000)return HSTAYS.list;
+  const ks=Object.keys(INDEX.days).sort();const out=[];
+  for(let n=0;n<ks.length;n++){const k=ks[n];const d=await loadDay(k);if(!d)continue;const A=analyzeDay(d);
+    A.segs.forEach((s,q)=>{if(s.c!=="stay")return;const L=out[out.length-1];
+      /* pobyt trwający przez północ łączony w jeden */
+      if(L&&s.t0-L.t1<180000&&dateKey(s.t0)!==dateKey(L.t1)&&hav(L.lat,L.lon,s.lat,s.lon)<=150){L.t1=s.t1;L.open=false;}
+      else out.push({t0:s.t0,t1:s.t1,lat:s.lat,lon:s.lon,k});
+      if(q===A.segs.length-1&&dateKey(s.t1)===dateKey(Date.now()))out[out.length-1].open=true;});
+    if(n%10===9)await sleep(0);}
+  HSTAYS={list:out,n:ks.length,at:Date.now()};return out;}
+function stayIn(c,s){if(c.bb){const [w,n,e,so]=c.bb;const m=c.pad/111320;return s.lat<=n+m&&s.lat>=so-m&&s.lon>=w-m/Math.cos(s.lat*D2R)&&s.lon<=e+m/Math.cos(s.lat*D2R);}return hav(c.lat,c.lon,s.lat,s.lon)<=c.r;}
+$("bHist").onclick=()=>{
+  dlg(`<h2>Historia pobytów</h2><p class="note">Wpisz miejsce: np. „praca”, „dom”, „Stacja paliw Moya”, „Kolejowa 19a Reszel” albo „Reszel”. Aplikacja ustali, o które miejsce chodzi, i pokaże wszystkie Twoje pobyty tam – od najnowszego.</p>
+    <div class="row"><input id="hQ" type="search" class="grow" placeholder="miejsce, adres albo miejscowość"><button id="hGo" class="pri">Pokaż</button></div>
+    <div id="hRes" style="margin-top:8px"></div><div class="row" style="margin-top:10px"><span class="grow"></span><button id="hX">Zamknij</button></div>`);
+  $("hX").onclick=closeDlg;const go=()=>histFind($("hQ").value.trim());$("hGo").onclick=go;$("hQ").onkeydown=e=>{if(e.key==="Enter")go();};$("hQ").focus();};
+async function histFind(q){const R=$("hRes");if(!q)return;R.innerHTML=`<p class="note">ustalanie miejsca „${esc(q)}”…</p>`;
+  const nq=normPL(q);const cands=[];
+  /* 1. Twoje nazwane miejsca (np. Dom, Praca, KPP Kętrzyn) */
+  for(const p of PLACES){const nn=normPL(p.name),nk=normPL(p.kind||"");
+    if(nn&&(nn.includes(nq)||nq.includes(nn)||(nk&&nk!=="inne"&&nq===nk)))cands.push({src:"moje",n:p.name,sub:"moje miejsce"+(p.kind&&p.kind!=="Inne"?" · "+p.kind:""),lat:p.lat,lon:p.lon,r:p.r||60});}
+  /* 2. mapa: nazwa, adres, firma, miejscowość – w pobliżu Twoich pobytów */
+  const S=await allStays();if(!$("hRes"))return;
+  let cy=0,cx=0;for(const s of S){cy+=s.lat;cx+=s.lon;}const bias=S.length?`&lat=${(cy/S.length).toFixed(3)}&lon=${(cx/S.length).toFixed(3)}`:"";
+  const generic=/\b(stacja paliw|stacja|sklep|ulica|ul|market|apteka|bank|poczta)\b/g;const qs=[q];const stripped=normPL(q).replace(generic," ").replace(/\s+/g," ").trim();if(stripped&&stripped!==nq)qs.push(stripped);
+  const seen=new Set();
+  for(const qq of qs){try{const o=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(qq)}&limit=20&lang=default${bias}`,{signal:AbortSignal.timeout(15000)})).json();
+    for(const f of o.features||[]){const p=f.properties||{};const key=p.osm_type+p.osm_id;if(seen.has(key))continue;seen.add(key);
+      const lat=f.geometry.coordinates[1],lon=f.geometry.coordinates[0];const isArea=p.osm_key==="place";
+      const name=[p.name,p.street&&p.name!==p.street?p.street:"",p.housenumber].filter(Boolean).join(" ")||p.name||"";
+      const c={src:"mapa",n:name+(p.city&&p.city!==p.name?", "+p.city:p.county&&isArea?", pow. "+p.county.replace(/^powiat /,""):""),sub:OSMPL[p.osm_value]||p.osm_value||"",lat,lon,r:isArea?(AREAR[p.osm_value]||700):(p.housenumber||p.osm_key==="amenity"||p.osm_key==="shop")?70:120};
+      if(p.extent&&(isArea||p.osm_key==="highway")){c.bb=p.extent;c.pad=isArea?150:30;}
+      cands.push(c);}}catch(e){}}
+  for(const c of cands)c.hits=S.filter(s=>stayIn(c,s));
+  /* dokładne trafienie w Twoje nazwane miejsce (np. „dom”, „praca”) ma pierwszeństwo przed mapą */
+  const exact=cands.find(c=>c.src==="moje"&&c.hits.length&&(normPL(c.n)===nq||normPL(c.sub.replace("moje miejsce · ",""))===nq));if(exact)return histShow(exact);
+  const withHits=cands.filter(c=>c.hits.length).sort((a,b)=>(b.src==="moje")-(a.src==="moje")||b.hits.length-a.hits.length);
+  if(!withHits.length){R.innerHTML=`<p><b>Nie znalazłem Twoich pobytów w miejscu „${esc(q)}”.</b></p>`+(cands.length?`<p class="note">Znalezione na mapie, ale bez Twoich pobytów: ${cands.slice(0,6).map(c=>esc(c.n)+(c.sub?" ("+esc(c.sub)+")":"")).join("; ")}.</p>`:`<p class="note">Mapa nie zna takiej nazwy. Spróbuj inaczej, np. samą nazwę („Moya”) z miejscowością („Moya Kętrzyn”) albo adres.</p>`);return;}
+  if(withHits.length===1)return histShow(withHits[0]);
+  R.innerHTML=`<p class="note">Pasuje kilka miejsc, w których byłeś. Wybierz właściwe:</p>`+withHits.slice(0,10).map((c,i)=>`<div class="row" style="margin:4px 0"><button class="sm" data-h="${i}">Wybierz</button><span class="grow"><b>${esc(c.n)}</b> <span class="note">${esc(c.sub)} · pobytów: ${c.hits.length}</span></span></div>`).join("");
+  R.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>histShow(withHits[+b.dataset.h]));}
+function histShow(c){const R=$("hRes");const H=c.hits.slice().sort((a,b)=>b.t0-a.t0);const now=Date.now();
+  const dur=s=>((s.open?Math.max(s.t1,s.t1):s.t1)-s.t0)/1000;const tot=H.reduce((a,s)=>a+dur(s),0);
+  const byLen=H.slice().sort((a,b)=>dur(b)-dur(a));const lg=byLen[0],sh=byLen[byLen.length-1];
+  const days=new Set(H.map(s=>dateKey(s.t0)));const wd={};for(const s of H){const w=new Date(s.t0).toLocaleDateString("pl-PL",{weekday:"long"});wd[w]=(wd[w]||0)+1;}
+  const topWd=Object.entries(wd).sort((a,b)=>b[1]-a[1])[0];
+  const mins=H.map(s=>{const d=new Date(s.t0);return d.getHours()*60+d.getMinutes();}).sort((a,b)=>a-b);const med=mins[mins.length>>1];
+  const span=s=>{const a=dateKey(s.t0)===dateKey(s.t1);return `${a?fmtT(s.t0):fmtT(s.t0)}–${a?"":wdS(s.t1)+" "}${s.open?"nadal":fmtT(s.t1)}`;};
+  const when=s=>`${dayLabel(dateKey(s.t0))}, ${span(s)}`;
+  R.innerHTML=`<div class="card" style="margin:6px 0"><b>${esc(c.n)}</b> <span class="note">${esc(c.sub)}${c.bb?" · cały obszar":" · promień "+c.r+" m"}</span>
+    <div class="tiles" style="margin-top:8px">
+      <div class="tile"><div class="k">Łącznie</div><div class="v">${fmtDur(tot)}</div><div class="s">${H.length} ${H.length===1?"pobyt":H.length%10>=2&&H.length%10<=4&&(H.length%100<12||H.length%100>14)?"pobyty":"pobytów"} w ${days.size} ${days.size===1?"dniu":"dniach"}</div></div>
+      <div class="tile"><div class="k">Średnio</div><div class="v">${fmtDur(tot/H.length)}</div><div class="s">na pobyt</div></div></div>
+    <p style="margin:8px 0 2px">⬆ <b>Najdłużej:</b> ${fmtDur(dur(lg))} – ${when(lg)}</p>
+    <p style="margin:2px 0">⬇ <b>Najkrócej:</b> ${fmtDur(dur(sh))} – ${when(sh)}</p>
+    <p style="margin:2px 0" class="note">Pierwszy zapisany: ${when(H[H.length-1])} · ostatni: ${when(H[0])}<br>Najczęściej: ${topWd[0]} (${topWd[1]}×) · typowa pora przyjazdu ok. ${String(Math.floor(med/60)).padStart(2,"0")}:${String(med%60).padStart(2,"0")}</p></div>
+    <div class="scroll"><table><tr><th>Dzień</th><th>Od – do</th><th>Czas</th></tr>${H.map((s,i)=>`<tr data-hv="${i}" style="cursor:pointer"><td>${dayLabel(dateKey(s.t0))}</td><td>${span(s)}</td><td>${s.open?"co najmniej ":""}${fmtDur(dur(s))}</td></tr>`).join("")}</table></div>
+    <p class="note">Dotknij wiersza, aby otworzyć ten dzień na osi czasu. Pobyty trwające przez północ są liczone w całości.</p>`;
+  R.querySelectorAll("[data-hv]").forEach(tr=>tr.onclick=async()=>{const s=H[+tr.dataset.hv];closeDlg();PERIOD=null;$("sumView").style.display="none";$("view").style.display="";cur=dateKey(s.t0);$("daySel").value=cur;await show(cur);if(MAP)MAP.setView([s.lat,s.lon],16);});}
 </script>
 </body></html>
