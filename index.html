@@ -434,7 +434,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 01:45";
+const APPVER="5.12.2026 02:00";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -650,7 +650,7 @@ function summary(d){const a=analyzeDay(d);const o={km:{},t:{},trips:0,ev:{brake:
 /* ================= adresy (OpenStreetMap: Nominatim, zapasowo Photon) ================= */
 const GEO=new Map();let geoQ=[],geoBusy=false,geoLast=0;
 const gkey=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5);
-function tileOf(p){if(!p)return null;if(p.tile===false)return null;if(p.tile===true)return (p.tileName||p.name).trim();const n=p.name.trim();
+function tileOf(p){if(p&&p.p)p=p.p;if(!p||!p.name)return null;if(p.tile===false)return null;if(p.tile===true)return (p.tileName||p.name).trim();const n=p.name.trim();
   return (p.kind==="Dom"||/^dom\b/i.test(n))?"Dom":/kpp\s*k[eę]trzyn/i.test(n)?"KPP Kętrzyn":(p.kind==="Praca"||/^praca\b/i.test(n)||/kp\s*korsze/i.test(n))?"KP Korsze":null;}
 function tileList(){const o=[];for(const p of PLACES){const t=tileOf(p);if(t&&!o.includes(t))o.push(t);}const pri=["Dom","KP Korsze","KPP Kętrzyn"];return o.sort((a,b)=>(pri.indexOf(a)<0?9:pri.indexOf(a))-(pri.indexOf(b)<0?9:pri.indexOf(b)));}
 function placeAt(la,lo){let best=null;for(const p of PLACES){const d=hav(la,lo,p.lat,p.lon);if(d<=p.r&&(!best||d<best.d))best={p,d};}return best;}
@@ -2275,8 +2275,8 @@ function avatarSVG(st,outfit){const o=OUT[outfit]||OUT.casual;
   const g=st==="sleep"?avSleep():st==="drive"?avCar(o,outfit):st==="bike"?avBike(o):avBody(o,st==="walk"?"walk":st==="run"?"run":st==="phone"?"phone":"stand");
   return `<g class="av0" transform="scale(1.12)">${g}</g>`;}
 /* strój zależny od miejsca i alarmu */
-const isWorkPl=p=>{if(!p)return false;const t=tileOf(p);return t==="KP Korsze"||t==="KPP Kętrzyn"||p.kind==="Praca"||p.kind==="Służba"||/komisariat|kpp|policj/i.test(p.name);};
-const isOspPl=p=>!!p&&(p.kind==="OSP / remiza"||/remiza|osp\b|straż/i.test(p.name));
+const isWorkPl=p=>{if(p&&p.p)p=p.p;if(!p||!p.name)return false;const t=tileOf(p);return t==="KP Korsze"||t==="KPP Kętrzyn"||p.kind==="Praca"||p.kind==="Służba"||/komisariat|kpp|policj/i.test(p.name);};
+const isOspPl=p=>{if(p&&p.p)p=p.p;return !!p&&!!p.name&&(p.kind==="OSP / remiza"||/remiza|osp\b|straż/i.test(p.name));};
 function outfitAt(D,t){
   if(D.ev.some(e=>e.ty==="alarm"&&t>=e.t&&t<=e.t+3*36e5)){const s=D.segs.find(s=>t>=s.t0&&t<s.t1);
     if(!s||s.c!=="stay"||isOspPl(placeAt(s.lat,s.lon))||!isWorkPl(placeAt(s.lat,s.lon)))return "fire";}
@@ -2356,7 +2356,7 @@ async function weekStats(k){const out=[];
     const r={k:d,sen:null,kroki:null,praca:0,jazda:0,km:0,ekran:null,apki:null,dom:0,rhr:null,kcal:null};
     let segs=[];if(INDEX.days[d]){const x=await loadDay(d);if(x){const A=analyzeDay(x);segs=A.segs;}}
     for(const s of segs){const dt=(s.t1-s.t0)/36e5;if(s.c==="drive")r.jazda+=dt;if(s.c!=="stay")r.km+=(s.d||0)/1000;
-      if(s.c==="stay"){const p=placeAt(s.lat,s.lon);if(isWorkPl(p))r.praca+=dt;if(p&&tileOf(p)==="Dom")r.dom+=dt;}}
+      if(s.c==="stay"){const pl=placeAt(s.lat,s.lon),p=pl&&pl.p;if(isWorkPl(p))r.praca+=dt;if(p&&tileOf(p)==="Dom")r.dom+=dt;}}
     const ev=await phDay(d),evP=await phDay(dayShift(d,-1));
     if(ev.length){const sl=sleepEst(evP.concat(ev),segs,t0,t1);r.sen=sl.reduce((a,x)=>a+(Math.min(x.b,t1)-Math.max(x.a,t0)),0)/36e5;
       let pv=(evP.filter(e=>e.ty==="stp").pop()||{}).n;let st=0,has=false;for(const e of ev)if(e.ty==="stp"){has=true;if(pv!=null)st+=e.n>=pv?e.n-pv:e.n;pv=e.n;}r.kroki=has?st:null;
