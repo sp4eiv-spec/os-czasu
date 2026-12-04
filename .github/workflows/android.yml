@@ -1,0 +1,33 @@
+name: Aplikacja Android Os czasu-EIV
+on:
+  push:
+    paths: ['android-src.zip', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rozpakowanie zrodel
+        run: unzip -q android-src.zip -d build-src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Budowa APK
+        working-directory: build-src/android
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Nazwa pliku
+        run: cp build-src/android/app/build/outputs/apk/release/app-release.apk os-czasu-eiv.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ github.run_number }}
+          name: Os czasu-EIV 1.${{ github.run_number }}
+          body: Aplikacja Android Os czasu-EIV, wersja 1.${{ github.run_number }}
+          files: os-czasu-eiv.apk
+          make_latest: true
