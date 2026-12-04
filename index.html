@@ -37,7 +37,7 @@ input[type=file]{display:none}
 .msg.on{display:block}.msg.err{background:color-mix(in srgb,#d33 16%,transparent)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .tile{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.tile .k{color:var(--mut);font-size:12px}.tile .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}.tile .s{color:var(--mut);font-size:12px}
+.tile .k{color:var(--mut);font-size:12px}.tile.pt .v{font-size:13px;font-weight:600}.tile .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}.tile .s{color:var(--mut);font-size:12px}
 #map{height:44vh;min-height:240px;border-radius:10px;border:1px solid var(--line)}
 #mapCard .play{margin-top:6px}#mapCard .chHdr{margin:6px 0 0;font-size:14px}#mapCard #chart .row{margin:2px 0!important}
 .chk{font-size:13px;white-space:nowrap;display:flex;align-items:center;gap:4px;margin-right:6px}
@@ -313,7 +313,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="4.12.2026 00:30";
+const APPVER="4.12.2026 22:00";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -529,6 +529,9 @@ function summary(d){const a=analyzeDay(d);const o={km:{},t:{},trips:0,ev:{brake:
 /* ================= adresy (OpenStreetMap: Nominatim, zapasowo Photon) ================= */
 const GEO=new Map();let geoQ=[],geoBusy=false,geoLast=0;
 const gkey=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5);
+function tileOf(p){if(!p)return null;if(p.tile===false)return null;if(p.tile===true)return (p.tileName||p.name).trim();const n=p.name.trim();
+  return (p.kind==="Dom"||/^dom\b/i.test(n))?"Dom":/kpp\s*k[eę]trzyn/i.test(n)?"KPP Kętrzyn":(p.kind==="Praca"||/^praca\b/i.test(n)||/kp\s*korsze/i.test(n))?"KP Korsze":null;}
+function tileList(){const o=[];for(const p of PLACES){const t=tileOf(p);if(t&&!o.includes(t))o.push(t);}const pri=["Dom","KP Korsze","KPP Kętrzyn"];return o.sort((a,b)=>(pri.indexOf(a)<0?9:pri.indexOf(a))-(pri.indexOf(b)<0?9:pri.indexOf(b)));}
 function placeAt(la,lo){let best=null;for(const p of PLACES){const d=hav(la,lo,p.lat,p.lon);if(d<=p.r&&(!best||d<best.d))best={p,d};}return best;}
 async function geocode(la,lo){
   const k=gkey(la,lo);if(GEO.has(k))return GEO.get(k);
@@ -708,7 +711,7 @@ async function show(k,keepView){
   /* pobyty: osobno dom i każde nazwane miejsce, reszta jako „Pobyt (inne miejsca)” */
   const pAgg=new Map();let oT=0,oN=0;
   /* kafelki: Dom, Praca, KPP Kętrzyn – ostatni pobyt w całości (także przez północ) i suma czasu w tym dniu */
-  const grpOf=p=>{const n=p.name.trim();return (p.kind==="Dom"||/^dom\b/i.test(n))?"Dom":/kpp\s*k[eę]trzyn/i.test(n)?"KPP Kętrzyn":(p.kind==="Praca"||/^praca\b/i.test(n))?"Praca":null;};
+  const grpOf=tileOf;
   for(let q=0;q<segs.length;q++){const s=segs[q];if(s.c!=="stay")continue;const pl=placeAt(s.lat,s.lon);const dt=(s.t1-s.t0)/1000;const g=pl&&grpOf(pl.p);
     if(g){const a=pAgg.get(g)||{g,t:0,n:0};a.t+=dt;a.n++;
       let st=s.t0,en=s.t1,open=false,live=false;
@@ -718,8 +721,10 @@ async function show(k,keepView){
         else if(dateKey(s.t1)===dateKey(Date.now()))open=true;}
       a.last={st,en,open,live};pAgg.set(g,a);}else{oT+=dt;oN++;}}
   const dw=t=>dateKey(t)===dateKey(Date.now())?"dziś":dateKey(t)===dayShift(dateKey(Date.now()),-1)?"wczoraj":wdS(t)+" "+new Date(t).toLocaleDateString("pl-PL",{day:"numeric",month:"numeric"});
-  const placeTiles=["Dom","Praca","KPP Kętrzyn"].filter(g=>pAgg.has(g)).map(g=>{const a=pAgg.get(g),L=a.last;
-    return `<div class="tile"><div class="k"><span class="sw" style="background:${ccol("stay")}"></span>${g}</div>
+  const placeTiles=(PERIOD?tileList().filter(g=>pAgg.has(g)):tileList()).map((g,ti)=>{const a=pAgg.get(g);
+    if(!a)return `<div class="tile pt"><div class="k"><span class="sw" style="background:${ccol("stay")}"></span>${esc(g)}</div><div class="v">0 min</div><div class="s">w tym dniu</div><div class="s" style="margin-top:4px" data-tlast="${esc(g)}">ostatni pobyt: …</div></div>`;
+    const L=a.last;
+    return `<div class="tile pt"><div class="k"><span class="sw" style="background:${ccol("stay")}"></span>${esc(g)}</div>
       <div class="v">${fmtDur(a.t)}</div><div class="s">w tym dniu${a.n>1?" · "+a.n+" razy":""}</div>
       <div class="s" style="margin-top:4px">ostatni pobyt: <b>${L.open?"co najmniej ":""}${fmtDur((L.en-L.st)/1000)}</b><br>${dw(L.st)} ${fmtT(L.st)} – ${L.live?"teraz "+fmtT(L.en):L.open?"nadal":dw(L.en)+" "+fmtT(L.en)}</div></div>`;}).join("");
   const ct=c=>c==="stay"?(oT>0?tile("Pobyty – inne miejsca",fmtDur(oT),oN+(oN===1?" miejsce":oN%10>=2&&oN%10<=4&&(oN%100<12||oN%100>14)?" miejsca":" miejsc"),"stay"):""):agg[c].t>0?tile(c==="drive"?"Jazda (pojazdem)":c==="walk"?"Pieszo":CLS[c].n,fmtDur(agg[c].t),fmtKm(agg[c].d),c):"";
@@ -750,6 +755,7 @@ async function show(k,keepView){
   $("cCalls").onchange=e=>{SHOWCALLS=e.target.checked;try{localStorage.setItem("osczasu-calls",SHOWCALLS?"1":"0");}catch(x){}show(cur,true);};
   if(PERIOD)bindPeriodBanner();
   initMap();if(mv&&MAP){MAP.setView(mv.c,mv.z);_kb=true;}drawTrack();drawChart(!!mv);buildTimeline(d);setupPlay();bindCalls();if(mv)window.scrollTo(0,sy);
+  if(!PERIOD)fillTileLast(k,tok,dw);
   $("eRap").onclick=()=>dayReport(k);if($("eCsv"))$("eCsv").onclick=()=>exportCSV(k,false);if($("eGpx"))$("eGpx").onclick=()=>exportGPX(k,false);if($("eDrv"))$("eDrv").onclick=async()=>{try{await exportCSV(k,true);await exportGPX(k,true);}catch(e){msg("Dysk: "+e.message,true);}};if($("eDel"))$("eDel").onclick=()=>askDelete(k);
 }
 function initMap(){
@@ -1073,11 +1079,49 @@ function namePlace(s){
     await savePlaces();closeDlg();if($("sumView").style.display==="none")show(cur);else if(typeof window.__calRender==="function")window.__calRender();};
 }
 $("bPlaces").onclick=()=>{
-  dlg(`<h2>Moje miejsca</h2>${PLACES.length?`<table><tr><th>Nazwa</th><th>Promień</th><th></th></tr>${PLACES.map((p,i)=>`<tr><td>${esc(p.name)}${p.kind?` <span class="note">(${esc(p.kind)})</span>`:""}<br><span class="note">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</span></td><td>${p.r} m</td><td><button class="sm" data-i="${i}">Usuń</button></td></tr>`).join("")}</table>`:'<p class="note">Brak. Miejsce dodaje się przyciskiem „Nazwij miejsce” przy pobycie.</p>'}
-   <div class="row" style="margin-top:10px"><span class="grow"></span><button id="plQ" class="pri">Zamknij</button></div>`);
-  $("plQ").onclick=closeDlg;
-  $("dlgBox").querySelectorAll("[data-i]").forEach(b=>b.onclick=async()=>{PLACES.splice(+b.dataset.i,1);await savePlaces();$("bPlaces").onclick();if(cur)show(cur);});
+  dlg(`<h2>Moje miejsca</h2><p class="note">Miejsca z zaznaczonym „kafelek” mają własny kafelek na górze dnia (czas w tym dniu i ostatni pobyt), tak jak Dom, KP Korsze i KPP Kętrzyn.</p>
+   ${PLACES.length?`<table><tr><th>Nazwa</th><th>Promień</th><th></th></tr>${PLACES.map((p,i)=>{const t=tileOf(p);return `<tr><td>${esc(p.name)}${p.kind?` <span class="note">(${esc(p.kind)})</span>`:""}${t?` <span class="pill" style="background:${ccol("stay")};color:#fff;padding:0 6px;border-radius:8px;font-size:11px">kafelek: ${esc(t)}</span>`:""}<br><span class="note">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</span></td><td>${p.r} m</td><td style="white-space:nowrap"><button class="sm" data-e="${i}">Edytuj</button> <button class="sm" data-i="${i}">Usuń</button></td></tr>`;}).join("")}</table>`:'<p class="note">Brak zapisanych miejsc.</p>'}
+   <div class="row" style="margin-top:10px"><button id="plAdd">+ Dodaj miejsce</button><span class="grow"></span><button id="plQ" class="pri">Zamknij</button></div>`);
+  $("plQ").onclick=closeDlg;$("plAdd").onclick=()=>editPlace(null);
+  $("dlgBox").querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>editPlace(PLACES[+b.dataset.e]));
+  $("dlgBox").querySelectorAll("[data-i]").forEach(b=>b.onclick=async()=>{const p=PLACES[+b.dataset.i];if(!confirm(`Usunąć miejsce „${p.name}”?`))return;PLACES.splice(+b.dataset.i,1);await savePlaces();$("bPlaces").onclick();if(cur)show(cur);});
 };
+function editPlace(p){
+  const t=p?tileOf(p):null;const pos=p?{lat:p.lat,lon:p.lon}:null;
+  dlg(`<h2>${p?"Edycja miejsca":"Nowe miejsce"}</h2>
+    <label class="f">Nazwa <input id="ePN" type="text" value="${esc(p?p.name:"")}" placeholder="np. KP Korsze, Remiza OSP Korsze, Działka"></label>
+    <label class="f">Rodzaj <select id="ePK">${PKIND.map(x=>`<option ${p&&p.kind===x?"selected":""}>${x}</option>`).join("")}</select></label>
+    <label class="f">Promień (m) <input id="ePR" type="number" min="10" max="2000" value="${p?p.r:60}"></label>
+    <label class="f"><span><input id="ePT" type="checkbox" ${t?"checked":""}> pokaż jako kafelek</span></label>
+    <label class="f">Nazwa na kafelku <input id="ePTN" type="text" value="${esc(t||"")}" placeholder="np. KP Korsze"></label>
+    <div class="card" style="margin:8px 0;padding:8px"><b>Położenie</b> <span id="ePPos" class="note">${pos?pos.lat.toFixed(6)+", "+pos.lon.toFixed(6):"nie wybrano"}</span>
+      <div class="row" style="margin-top:6px"><input id="ePQ" type="search" class="grow" placeholder="adres, nazwa lub współrzędne „54.17, 21.13”"><button id="ePS" class="sm">Szukaj</button></div>
+      <div class="row" style="margin-top:6px"><button id="ePL" class="sm">Moja ostatnia pozycja</button>${curA&&curA.segs?`<button id="ePC" class="sm">Środek mapy</button>`:""}</div>
+      <div id="ePRes"></div></div>
+    <div class="row"><span class="grow"></span><button id="ePX">Anuluj</button><button id="ePOk" class="pri">Zapisz</button></div>`);
+  const setPos=(la,lo,r)=>{P2={lat:la,lon:lo};$("ePPos").textContent=la.toFixed(6)+", "+lo.toFixed(6);if(r&&!p)$("ePR").value=r;};
+  let P2=pos;
+  $("ePX").onclick=()=>$("bPlaces").onclick();
+  $("ePL").onclick=async()=>{if(LIVE&&LIVE.lat){setPos(LIVE.lat,LIVE.lon);return;}
+    for(const d of Object.keys(INDEX.days).sort().reverse()){const x=await loadDay(d);const A=x&&analyzeDay(x);if(A&&A.P.length){const c=A.P[A.P.length-1];setPos(c.lat,c.lon);return;}}msg("Brak zapisanej pozycji.",true);};
+  if($("ePC"))$("ePC").onclick=()=>{if(MAP){const c=MAP.getCenter();setPos(c.lat,c.lng);}};
+  const srch=async()=>{const q=$("ePQ").value.trim();const R=$("ePRes");if(!q)return;
+    const m=q.match(/^\s*(-?\d{1,2}[.,]\d+)\s*[,; ]\s*(-?\d{1,3}[.,]\d+)\s*$/);if(m){setPos(+m[1].replace(",","."),+m[2].replace(",","."));R.innerHTML="";return;}
+    R.innerHTML='<p class="note">szukanie…</p>';
+    try{const o=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6&lang=default&lat=54.17&lon=21.14`,{signal:AbortSignal.timeout(15000)})).json();
+      const fs=o.features||[];if(!fs.length){R.innerHTML='<p class="note">Nic nie znaleziono.</p>';return;}
+      R.innerHTML=fs.map((f,i)=>{const q=f.properties||{};const nm=[q.name||q.street,q.housenumber].filter(Boolean).join(" ");return `<div class="row" style="margin:4px 0"><button class="sm" data-f="${i}">Wybierz</button><span class="grow">${esc(nm)} <span class="note">${esc([q.street&&q.name?q.street:"",q.city||q.locality||"",q.osm_value||""].filter(Boolean).join(" · "))}</span></span></div>`;}).join("");
+      R.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{const f=fs[+b.dataset.f];const q=f.properties||{};setPos(f.geometry.coordinates[1],f.geometry.coordinates[0],SRCHR[q.osm_value]||(q.housenumber?60:null));if(!$("ePN").value.trim())$("ePN").value=q.name||[q.street,q.housenumber].filter(Boolean).join(" ");R.innerHTML="";});}
+    catch(e){R.innerHTML='<p class="note">Wyszukiwarka nie odpowiada. Wpisz współrzędne albo spróbuj ponownie.</p>';}};
+  $("ePS").onclick=srch;$("ePQ").onkeydown=e=>{if(e.key==="Enter")srch();};
+  $("ePK").onchange=()=>{const k=$("ePK").value;if((k==="Dom"||k==="Praca")&&!$("ePT").checked){$("ePT").checked=true;$("ePTN").value=k==="Dom"?"Dom":($("ePN").value.trim()||"Praca");}};
+  $("ePT").onchange=()=>{if($("ePT").checked&&!$("ePTN").value.trim())$("ePTN").value=$("ePN").value.trim();};
+  $("ePOk").onclick=async()=>{const name=$("ePN").value.trim(),r=+$("ePR").value,kind=$("ePK").value;
+    if(!name){msg("Wpisz nazwę.",true);return;}if(!(r>0)){msg("Podaj promień.",true);return;}if(!P2){msg("Wybierz położenie.",true);return;}
+    const tile=$("ePT").checked,tn=$("ePTN").value.trim();
+    const o=p||{id:Date.now()};Object.assign(o,{name,kind,r,lat:P2.lat,lon:P2.lon,tile,tileName:tile?(tn||name):undefined});if(!p)PLACES.push(o);
+    await savePlaces();HSTAYS=null;$("bPlaces").onclick();if(cur)show(cur,true);};
+}
 $("bSet").onclick=()=>{
   const f=(id,l,step,u)=>`<label class="f">${l} <span><input id="s_${id}" type="number" step="${step}" value="${S[id]}"> ${u}</span></label>`;
   dlg(`<h2>Ustawienia analizy</h2>
@@ -1511,6 +1555,10 @@ const normPL=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(
 const OSMPL={fuel:"stacja paliw",supermarket:"sklep",convenience:"sklep",police:"policja",fire_station:"straż pożarna",hospital:"szpital",pharmacy:"apteka",school:"szkoła",church:"kościół",place_of_worship:"kościół",restaurant:"restauracja",fast_food:"bar",cafe:"kawiarnia",bank:"bank",post_office:"poczta",townhall:"urząd",parking:"parking",house:"budynek",residential:"ulica",tertiary:"ulica",secondary:"droga",primary:"droga",village:"wieś",hamlet:"przysiółek",town:"miasto",city:"miasto",suburb:"dzielnica",isolated_dwelling:"osada"};
 const AREAR={city:5000,town:2000,village:900,hamlet:500,suburb:900,quarter:700,neighbourhood:500,isolated_dwelling:250,locality:400};
 let HSTAYS=null;
+async function fillTileLast(k,tok,dw){const els=[...document.querySelectorAll("[data-tlast]")];if(!els.length)return;let L;try{L=await allStays();}catch(e){return;}if(tok!==renderTok)return;
+  const [y,m,dd]=k.split("-").map(Number);const end=new Date(y,m-1,dd+1).getTime();
+  for(const el of els){const g=el.dataset.tlast;let b=null;for(const s of L){if(s.t0>=end)continue;const pl=placeAt(s.lat,s.lon);if(pl&&tileOf(pl.p)===g&&(!b||s.t0>b.t0))b=s;}
+    el.innerHTML=b?`ostatni pobyt: <b>${b.open?"co najmniej ":""}${fmtDur((b.t1-b.t0)/1000)}</b><br>${dw(b.t0)} ${fmtT(b.t0)} – ${b.open?"nadal":dw(b.t1)+" "+fmtT(b.t1)}`:"ostatni pobyt: brak w zapisach";}}
 async function allStays(){if(HSTAYS&&HSTAYS.n===Object.keys(INDEX.days).length&&Date.now()-HSTAYS.at<120000)return HSTAYS.list;
   const ks=Object.keys(INDEX.days).sort();const out=[];
   for(let n=0;n<ks.length;n++){const k=ks[n];const d=await loadDay(k);if(!d)continue;const A=analyzeDay(d);
