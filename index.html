@@ -434,7 +434,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 01:00";
+const APPVER="5.12.2026 01:30";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -1764,7 +1764,9 @@ function histShow(c){const R=$("hRes");const H=c.hits.slice().sort((a,b)=>b.t0-a
 /* ================= OŚ DNIA – pozioma oś czasu z danymi telefonu (aplikacja Oś czasu-EIV) ================= */
 const PHF="Oś czasu – telefon";
 const PHC=new Map();
-async function phDay(k){if(PHC.has(k))return PHC.get(k);let a=null;try{a=IDB?await kvGet("ph:"+k):null;}catch(e){}a=a||[];PHC.set(k,a);return a;}
+const PHDD=new Set(["hr","rhr","gsen","gstp","kcal","spo2","hrv","odd","trening"]);
+function phDedup(arr){const m=new Map();const out=[];for(const e of arr){if(PHDD.has(e.ty)){const key=e.ty+"|"+e.t;if(m.has(key)){out[m.get(key)]=e;continue;}m.set(key,out.length);}out.push(e);}return out;}
+async function phDay(k){if(PHC.has(k))return PHC.get(k);let a=null;try{a=IDB?await kvGet("ph:"+k):null;}catch(e){}a=phDedup(a||[]);PHC.set(k,a);return a;}
 /* pobranie danych z Dysku – wywoływane z synchronizacji */
 async function phoneSync(interactive){let n=0;
   const pf=await findFolder(PHF,null,interactive);if(!pf)return 0;
@@ -1774,7 +1776,7 @@ async function phoneSync(interactive){let n=0;
     for(const f of fs){if(st["ph:"+f.id]===f.modifiedTime)continue;msg("Dysk: dane telefonu – "+f.name);
       const txt=await(await gapi(`files/${f.id}?alt=media`,{},interactive)).text();
       const arr=[];for(const l of txt.split("\n")){if(!l.trim())continue;try{arr.push(JSON.parse(l));}catch(e){}}
-      arr.sort((a,b)=>a.t-b.t);const k=f.name.slice(0,10);if(IDB)await kvSet("ph:"+k,arr);PHC.set(k,arr);st["ph:"+f.id]=f.modifiedTime;n++;}}
+      arr.sort((a,b)=>a.t-b.t);const arr2=phDedup(arr);arr.length=0;arr.push(...arr2);const k=f.name.slice(0,10);if(IDB)await kvSet("ph:"+k,arr);PHC.set(k,arr);st["ph:"+f.id]=f.modifiedTime;n++;}}
   const zf=await findFolder("zdjecia",pf,interactive);
   if(zf){const fs=await listFiles(zf,interactive);const m={};for(const f of fs)m[f.name]=f.id;if(IDB)await kvSet("phfoto",m);PHFOTO=m;}
   if(IDB)await kvSet("sync",st);return n;}
@@ -1832,6 +1834,7 @@ const ODL=[
   {id:"ruch",ic:"🧭",n:"Ruch (GPS)"},{id:"miejsca",ic:"📍",n:"Miejsca"},{id:"akt",ic:"🏃",n:"Aktywność"},
   {id:"kroki",ic:"👣",n:"Kroki"},{id:"ekran",ic:"📱",n:"Ekran"},{id:"apki",ic:"🧩",n:"Aplikacje"},
   {id:"tel",ic:"☎️",n:"Rozmowy"},{id:"foto",ic:"📷",n:"Zdjęcia"},{id:"alarm",ic:"🚒",n:"Alarmy OSP"},
+  {id:"tetno",ic:"❤️",n:"Tętno"},{id:"kcal",ic:"🔥",n:"Kalorie"},{id:"trening",ic:"🏋️",n:"Treningi"},{id:"spo2",ic:"🫁",n:"SpO₂ / HRV"},
   {id:"bat",ic:"🔋",n:"Bateria"},{id:"sen",ic:"🌙",n:"Sen"},{id:"szarp",ic:"💥",n:"Szarpnięcia"},
   {id:"prs",ic:"🧪",n:"Ciśnienie"},{id:"temp",ic:"🌡️",n:"Temperatura"},{id:"opad",ic:"🌧️",n:"Opady"}];
 let ODS={};try{ODS=JSON.parse(localStorage.getItem("osczasu-od")||"{}");}catch(e){}
@@ -1865,7 +1868,8 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
   let cLat=54.168,cLon=21.137;if(P.length){cLat=P.reduce((s,p)=>s+p.lat,0)/P.length;cLon=P.reduce((s,p)=>s+p.lon,0)/P.length;}
   const W=Math.max(300,(box.clientWidth-80)*ODZ);const X=t=>((t-t0)/(t1-t0))*W;
   const INFO=[];const info=(html)=>{INFO.push(html);return INFO.length-1;};
-  const lanes=[];const has=ev.length>0;const SL=sleepEst(evPrev.concat(ev),segs,t0,t1);
+  const lanes=[];const has=ev.length>0;const GS=evPrev.concat(ev).filter(e=>e.ty==="gsen"&&e.e>t0&&e.t<t1);
+  const SL=GS.length?GS.map(g=>({a:g.t,b:g.e,ca:Math.max(g.t,t0),cb:Math.min(g.e,t1),w:1,st:g.st||[]})):sleepEst(evPrev.concat(ev),segs,t0,t1);
   const bar=(a,b,yy,h,col,i,txt,cls)=>{const x=X(a),w=Math.max(2,X(b)-x);return `<g class="odi ${cls||""}" data-i="${i}"><rect x="${x.toFixed(1)}" y="${yy}" width="${w.toFixed(1)}" height="${h}" rx="4" fill="${col}"/>${txt&&w>34?`<text x="${(x+4).toFixed(1)}" y="${yy+h/2+4}" class="odt">${esc(txt).slice(0,Math.floor(w/6.5))}</text>`:""}</g>`;};
   const sym=(t,yy,s,i,cls)=>`<g class="odi ${cls||""}" data-i="${i}"><circle cx="${X(t).toFixed(1)}" cy="9" r="7.5" class="odc"/><text x="${X(t).toFixed(1)}" y="12.5" text-anchor="middle" class="ods">${s}</text></g>`;
   const MISS=[];const LN=(id,h,svg,extra)=>{if(!odOn(id))return;if(svg==null||svg===""){MISS.push(id);return;}lanes.push({id,h,svg,extra});};
@@ -1880,8 +1884,9 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
       s+=bar(p,q,2,12,ACTC[a]?ccol(ACTC[a]):"#999",info(`<b>${ACTI[a]||""} ${a}</b> (rozpoznanie telefonu) ${fmtT(p)}–${fmtT(q)} · ${fmtDur((q-p)/1000)}`),(ACTI[a]||"")+" "+a,"odg");}
     LN("akt",16,s||(has?"":null));}
   /* kroki – słupki godzinowe */
-  {const st=ev.filter(e=>e.ty==="stp");const pv=evPrev.filter(e=>e.ty==="stp").pop();let prev=pv?pv.n:null;const hr=new Array(24).fill(0);
-    for(const e of st){if(prev!=null){const dlt=e.n>=prev?e.n-prev:e.n;const h=new Date(e.t).getHours();if(dlt<20000)hr[h]+=dlt;}prev=e.n;}
+  {const gst=ev.filter(e=>e.ty==="gstp"&&e.t>=t0&&e.t<t1);const st=gst.length?gst:ev.filter(e=>e.ty==="stp");const pv=evPrev.filter(e=>e.ty==="stp").pop();let prev=pv?pv.n:null;const hr=new Array(24).fill(0);
+    if(gst.length)for(const e of gst)hr[new Date(e.t).getHours()]+=e.n;
+    else for(const e of st){if(prev!=null){const dlt=e.n>=prev?e.n-prev:e.n;const h=new Date(e.t).getHours();if(dlt<20000)hr[h]+=dlt;}prev=e.n;}
     const tot=hr.reduce((a,b)=>a+b,0),mx=Math.max(1,...hr);let s="";
     hr.forEach((v,h)=>{if(!v)return;const a=t0+h*3600e3,hh=Math.max(2,18*v/mx);s+=`<g class="odi odb" data-i="${info(`<b>👣 ${nf0.format(v)} kroków</b> w godz. ${h}:00–${h+1}:00`)}"><rect x="${(X(a)+1).toFixed(1)}" y="${20-hh}" width="${Math.max(2,X(a+3600e3)-X(a)-2).toFixed(1)}" height="${hh}" rx="2" fill="#20c997"/></g>`;});
     LN("kroki",22,st.length?s:null,tot?nf0.format(tot):"");}
@@ -1909,6 +1914,20 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
   {const fs=ev.filter(e=>e.ty==="foto");LN("foto",18,fs.length?fs.map(f=>sym(f.t,15,"📷",info(`<b>📷 Zdjęcie</b> ${fmtTs(f.t)}${f.lat?` · <a href="#" data-fly="${f.lat},${f.lon}">pokaż na mapie</a>`:""}<div class="odph" data-ph="${esc(f.f)}">wczytywanie miniatury…</div>`),"odp")).join(""):null,fs.length?fs.length+"":"");}
   /* alarmy */
   {const al=ev.filter(e=>e.ty==="alarm");LN("alarm",18,al.length?al.map(a=>sym(a.t,15,"🚒",info(`<b>🚒 Alarm OSP ${fmtTs(a.t)}</b><br>${esc(alarmText(a))}${a.odbior&&a.odbior-a.t>60e3?`<br><span class="note">telefon pokazał powiadomienie o ${fmtTs(a.odbior)} (opóźnienie ${fmtDur((a.odbior-a.t)/1000)})</span>`:""}`),"odp oda")).join(""):null,al.length?al.length+"":"");}
+  /* tętno z zegarka */
+  {const hr=ev.filter(e=>e.ty==="hr"&&e.t>=t0&&e.t<t1);const rh=evPrev.concat(ev).filter(e=>e.ty==="rhr"&&e.t<t1).pop();let s=null,ex="";
+    if(hr.length>1){const v=hr.map(e=>e.bpm),mn=Math.min(...v),mx=Math.max(...hr.map(e=>e.mx||e.bpm)),rg=Math.max(10,mx-mn);const Y=x=>26-((x-mn)/rg)*23;
+      let pts="",prevT=null;const segsP=[];let cur=[];for(const e of hr){if(prevT!=null&&e.t-prevT>20*60e3){segsP.push(cur);cur=[];}cur.push(X(e.t+150e3).toFixed(1)+","+Y(e.bpm).toFixed(1));prevT=e.t;}segsP.push(cur);
+      s=segsP.filter(p=>p.length>1).map(p=>`<polyline points="${p.join(" ")}" fill="none" stroke="#e03131" stroke-width="1.6" class="odline"/>`).join("")+
+        hr.filter((e,i)=>i%6===0).map(e=>`<g class="odi" data-i="${info(`<b>❤️ ${e.bpm} uderzeń/min</b> o ${fmtT(e.t)} (średnio z 5 min${e.mx?`, od ${e.mn} do ${e.mx}`:""})`)}"><circle cx="${X(e.t).toFixed(1)}" cy="${Y(e.bpm).toFixed(1)}" r="5" fill="transparent"/></g>`).join("");
+      ex=`${mn}–${mx}`+(rh?` · sp. ${rh.bpm}`:"");}
+    LN("tetno",28,s,ex);}
+  {const kc=ev.filter(e=>e.ty==="kcal"&&e.t>=t0&&e.t<t1);const tot=kc.reduce((a,e)=>a+e.n,0);const mx=Math.max(1,...kc.map(e=>e.n));
+    LN("kcal",18,kc.length?kc.map(e=>`<g class="odi odb" data-i="${info(`<b>🔥 ${nf0.format(e.n)} kcal</b> w godz. ${fmtT(e.t)}–${fmtT(e.t+36e5)}`)}"><rect x="${(X(e.t)+1).toFixed(1)}" y="${16-Math.max(1,14*e.n/mx)}" width="${Math.max(2,X(e.t+36e5)-X(e.t)-2).toFixed(1)}" height="${Math.max(1,14*e.n/mx)}" rx="2" fill="#fd7e14"/></g>`).join(""):null,tot?nf0.format(tot)+" kcal":"");}
+  {const tr=evPrev.concat(ev).filter(e=>e.ty==="trening"&&e.e>t0&&e.t<t1);
+    LN("trening",16,tr.length?tr.map(e=>bar(Math.max(e.t,t0),Math.min(e.e,t1),2,12,"#f76707",info(`<b>🏋️ Trening${e.ti?": "+esc(e.ti):""}</b> ${fmtT(e.t)}–${fmtT(e.e)} · ${fmtDur((e.e-e.t)/1000)}<br><span class="note">z zegarka (Health Connect)</span>`),"🏋️ "+(e.ti||"trening"),"odg")).join(""):null);}
+  {const sp=ev.filter(e=>(e.ty==="spo2"||e.ty==="hrv"||e.ty==="odd")&&e.t>=t0&&e.t<t1);
+    LN("spo2",18,sp.length?sp.map(e=>`<g class="odi odp" data-i="${info(e.ty==="spo2"?`<b>🫁 SpO₂ ${nf0.format(e.v)}%</b> o ${fmtT(e.t)}`:e.ty==="hrv"?`<b>💓 HRV ${nf0.format(e.ms)} ms</b> o ${fmtT(e.t)}`:`<b>🌬️ Oddech ${nf1.format(e.v)}/min</b> o ${fmtT(e.t)}`)}"><text x="${X(e.t).toFixed(1)}" y="13" text-anchor="middle" class="ods" style="font-size:8px;fill:${e.ty==="spo2"?"#1c7ed6":e.ty==="hrv"?"#d6336c":"#0ca678"}">${e.ty==="spo2"?nf0.format(e.v):e.ty==="hrv"?nf0.format(e.ms):nf0.format(e.v)}</text></g>`).join(""):null);}
   /* bateria */
   {const bt=evPrev.filter(e=>e.ty==="bat").slice(-1).concat(ev.filter(e=>e.ty==="bat"));let s="";
     if(bt.length>1){const H=24,Y=v=>3+H-(v/100)*H;
@@ -1924,7 +1943,13 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
       LN("bat",30,s,`${cur}%${isFinite(mn)?" · min "+mn+"%":""}`);}else LN("bat",30,null);}
   /* sen */
   {const sl=SL;
-    LN("sen",16,sl.length?sl.map(x=>bar(x.ca,x.cb,2,12,"#364fc7",info(`<b>🌙 Sen (szacunek)</b> ${dateKey(x.a)!==k?"(od poprzedniego dnia) ":""}${fmtT(x.a)}–${fmtT(x.b)} · ${fmtDur((x.b-x.a)/1000)}<br><span class="note">Na podstawie wyłączonego ekranu, braku użycia aplikacji i braku ruchu. To szacunek, nie pomiar.</span>`),"🌙 sen","odg")).join(""):(has?"":null),
+    const STC={1:"#ffa94d",2:"#4c6ef5",3:"#ffa94d",4:"#74c0fc",5:"#364fc7",6:"#9775fa",7:"#ffa94d"},STN2={1:"czuwanie",2:"sen",3:"poza łóżkiem",4:"płytki",5:"głęboki",6:"REM",7:"czuwanie w łóżku"};
+    if(sl.length&&sl[0].w){let s="";for(const x of sl){const tot={};for(const [a,b,k2] of (x.st||[]))tot[k2]=(tot[k2]||0)+(b-a);
+        const inf=info(`<b>😴 Sen z zegarka</b> ${fmtT(x.a)}–${fmtT(x.b)} · ${fmtDur((x.b-x.a)/1000)}<br>${Object.entries(tot).map(([k2,v])=>`<span style="color:${STC[k2]}">■</span> ${STN2[k2]||k2} ${fmtDur(v/1000)}`).join(" · ")}`);
+        if(x.st&&x.st.length)for(const [a,b,k2] of x.st){if(b<=t0||a>=t1)continue;const yy=k2==5?10:k2==6?6:k2==4?8:2;s+=bar(Math.max(a,t0),Math.min(b,t1),yy,k2==5?6:k2==4?6:k2==6?6:4,STC[k2]||"#4c6ef5",inf);}
+        else s+=bar(x.ca,x.cb,2,12,"#364fc7",inf,"😴 sen","odg");}
+      LN("sen",16,s,fmtDur(sl.reduce((a,x)=>a+x.b-x.a,0)/1000)+" ⌚");}
+    else LN("sen",16,sl.length?sl.map(x=>bar(x.ca,x.cb,2,12,"#364fc7",info(`<b>🌙 Sen (szacunek)</b> ${dateKey(x.a)!==k?"(od poprzedniego dnia) ":""}${fmtT(x.a)}–${fmtT(x.b)} · ${fmtDur((x.b-x.a)/1000)}<br><span class="note">Na podstawie wyłączonego ekranu, braku użycia aplikacji i braku ruchu. To szacunek, nie pomiar.</span>`),"🌙 sen","odg")).join(""):(has?"":null),
       sl.length?fmtDur(sl.reduce((s,x)=>s+x.b-x.a,0)/1000):"");}
   /* szarpnięcia (akcelerometr) */
   {const ac=ev.filter(e=>e.ty==="acc");LN("szarp",18,ac.length?ac.map(a=>{const hh=Math.min(15,3+a.pk*1.5);const col=a.pk>=6?"#c92a2a":a.pk>=4.5?"#e8590c":"#e0a800";
@@ -2003,11 +2028,13 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
     const first=pred=>{const x=bub.find(pred);return x?x.t:null;};
     const wt=wx&&wx.t?wx:null;
     const tiles=[
-      {i:"👣",n:"kroki",k:"kroki",v:st.length?nf0.format(stepsTot):"—",c:"#12b886"},
+      {i:"👣",n:"kroki",k:"kroki",v:(()=>{const g=ev.filter(e=>e.ty==="gstp"&&e.t>=t0&&e.t<t1);return g.length?nf0.format(g.reduce((a,e)=>a+e.n,0)):st.length?nf0.format(stepsTot):"—";})(),c:"#12b886"},
       {i:"🚶",n:"pieszo",k:"walk",v:fT(dur("walk")),c:"#40c057",t:(segs.find(s=>s.c==="walk")||{}).t0},
       {i:"🏃",n:"bieg",k:"run",v:fT(dur("run")),c:"#f76707",t:(segs.find(s=>s.c==="run")||{}).t0},
       {i:"🚲",n:"rower",k:"bike",v:fT(dur("bike")),c:"#7950f2",t:(segs.find(s=>s.c==="bike")||{}).t0},
       {i:"🚗",n:"auto",k:"drive",v:fT(dur("drive")),c:"#1c7ed6",t:first(b=>b.i==="🚗")},
+      {i:"❤️",n:"tętno spocz.",k:"tetno",v:(()=>{const r=evPrev.concat(ev).filter(e=>e.ty==="rhr"&&e.t<t1).pop();return r?r.bpm+"":"—";})(),c:"#c92a2a"},
+      {i:"🔥",n:"kcal",k:"kcal",v:(()=>{const kc=ev.filter(e=>e.ty==="kcal"&&e.t>=t0&&e.t<t1);return kc.length?nf0.format(kc.reduce((a,e)=>a+e.n,0)):"—";})(),c:"#e8590c"},
       {i:"🌙",n:"sen",k:"sen",v:SL.length?fT(SL.reduce((a,x)=>a+x.b-x.a,0)):"—",c:"#364fc7",t:SL.length?Math.max(t0,SL[0].a):null},
       {i:"📱",n:"ekran",k:"ekran",v:scr.length?fT(scr.reduce((a,[p,q])=>a+q-p,0)):"—",c:"#ae3ec9"},
       {i:"🧩",n:"aplikacje",k:"apki",v:apT?fT(apT):"—",c:"#e64980",t:first(b=>b.i==="🧩")},
@@ -2019,7 +2046,7 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
       {i:"🌧️",n:"opad mm",k:"opad",v:wt?nf1.format(wt.pr.reduce((a,b)=>a+b,0)):"—",c:"#339af0"},
       {i:"🧪",n:"hPa",k:"prs",v:(()=>{const p=ev.filter(e=>e.ty==="prs");return p.length?nf0.format(p[p.length-1].hpa):"—";})(),c:"#15aabf"}];
     const prevD=LIFE&&LIFE.k===k?LIFE.tp:null;if(LIFE&&LIFE.mk&&MAP)try{MAP.removeLayer(LIFE.mk);}catch(e){}lifeStop();
-    lifeInit({ev,cs,k,t0,t1,tEnd,tp:prevD!=null?prevD:(isToday?now:Math.min(tEnd,t0+12*36e5)),span:Math.max(10*60e3,Math.min(6*36e5,24*36e5/ODZ/4)),segs,P,sleep:SL,act,scr,wx,bub,tiles,lat:cLat,lon:cLon,W,
+    lifeInit({hr:ev.filter(e=>e.ty==="hr"),ev,cs,k,t0,t1,tEnd,tp:prevD!=null?prevD:(isToday?now:Math.min(tEnd,t0+12*36e5)),span:Math.max(10*60e3,Math.min(6*36e5,24*36e5/ODZ/4)),segs,P,sleep:SL,act,scr,wx,bub,tiles,lat:cLat,lon:cLon,W,
       bat:evPrev.filter(e=>e.ty==="bat").slice(-1).concat(bt),stp:evPrev.filter(e=>e.ty==="stp").slice(-1).concat(st)});}
   bindLanes(sc);
 }
@@ -2188,9 +2215,10 @@ function lifeSet(t,force,fromLanes){const D=LIFE;if(!D)return;t=Math.max(D.t0,Ma
     svg.querySelector(".lfClouds").setAttribute("class","lfClouds"+(wc!=null&&wc>=3?" lfOvc":wc!=null&&wc<=1?" lfClear":""));
     svg.querySelector("#lfFog").style.display=wc===45||wc===48?"":"none";}
   {let b=null;for(const e of D.bat){if(e.t<=t)b=e;else break;}let st=0,prev=null;for(const e of D.stp){if(e.t>t)break;if(prev!=null)st+=e.n>=prev?e.n-prev:e.n;prev=e.n;}
-    svg.querySelector("#lfHud").textContent=[b?`🔋 ${b.l}%${b.c>0?" ⚡":""}`:"",D.stp.length?`👣 ${nf0.format(st)}`:""].filter(Boolean).join("   ");}
+    let h=null;for(const e of (D.hr||[])){if(e.t<=t)h=e;else break;}if(h&&t-h.t>15*60e3)h=null;
+    svg.querySelector("#lfHud").textContent=[h?`❤️ ${h.bpm}`:"",b?`🔋 ${b.l}%${b.c>0?" ⚡":""}`:"",D.stp.length?`👣 ${nf0.format(st)}`:""].filter(Boolean).join("   ");}
   const pl=(()=>{const s=D.segs.find(s=>t>=s.t0&&t<s.t1&&s.c==="stay");const p=s&&placeAt(s.lat,s.lon);return p?" · "+p.p.name:"";})();
-  svg.querySelector("#lfClock").textContent=fmtT(t);svg.querySelector("#lfSt").textContent=(st==="drive"?(of==="police"?"Jazda · radiowóz":of==="fire"?"Jazda · wóz strażacki":"Jazda"):STN[st])+pl;
+  svg.querySelector("#lfClock").textContent=fmtT(t);svg.querySelector("#lfSt").textContent=(st==="drive"?(of==="police"?"Jazda · radiowóz":of==="fire"?"Jazda · wóz strażacki":"Jazda"):st==="sleep"&&D.sleep[0]&&D.sleep[0].w?"Sen (zegarek)":STN[st])+pl;
   /* znacznik na mapie */
   if(window.L&&MAP&&D.P.length){let i=0,lo=0,hi=D.P.length-1;while(lo<hi){const m=(lo+hi)>>1;if(D.P[m].t<t)lo=m+1;else hi=m;}i=lo;const p=D.P[i];
     if(p&&Math.abs(p.t-t)<30*60e3){if(!D.mk)D.mk=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="lfMk"></div>`,iconSize:[16,16],iconAnchor:[8,8]}),zIndexOffset:900,interactive:false}).addTo(MAP);else D.mk.setLatLng([p.lat,p.lon]);}}
@@ -2284,7 +2312,9 @@ function lifeDetail(kind,t){const D=LIFE;if(!D)return "";const ev=D.ev;let h="";
   case "lad":{const bt=D.bat;const iv=intervals(bt,e=>e.c>0,e=>e.c===0,D.t0,D.t1);const lv=x=>(bt.filter(e=>e.t<=x).pop()||{}).l;
       h=`<b>⚡ Ładowanie – ${iv.length} razy</b>`+(iv.map(([a,b])=>tr(a,`<b>${fmtT(a)}–${fmtT(b)}</b> · ${fmtDur((b-a)/1000)} · ${lv(a)??"?"}% → ${lv(b)??"?"}%`,
         (bt.find(e=>e.t>=a&&e.c>0)||{}).c===2?"przez USB":(bt.find(e=>e.t>=a&&e.c>0)||{}).c===4?"bezprzewodowo":"z ładowarki")).join("")||'<p class="note">brak</p>');break;}
-  case "sen":h=`<b>🌙 Sen (szacunek)</b>`+(D.sleep.map(x=>tr(x.a,`<b>${fmtT(x.a)}–${fmtT(x.b)}</b> · ${fmtDur((x.b-x.a)/1000)}`,
+  case "sen":if(D.sleep.length&&D.sleep[0].w){const STN2={1:"czuwanie",2:"sen",3:"poza łóżkiem",4:"płytki",5:"głęboki",6:"REM",7:"czuwanie w łóżku"};
+      h=`<b>😴 Sen z zegarka</b>`+D.sleep.map(x=>{const tot={};for(const [a,b,k2] of (x.st||[]))tot[k2]=(tot[k2]||0)+(b-a);return tr(x.a,`<b>${fmtT(x.a)}–${fmtT(x.b)}</b> · ${fmtDur((x.b-x.a)/1000)}`,Object.entries(tot).map(([k2,v])=>`${STN2[k2]||k2} ${fmtDur(v/1000)}`).join(" · "));}).join("");break;}
+    h=`<b>🌙 Sen (szacunek)</b>`+(D.sleep.map(x=>tr(x.a,`<b>${fmtT(x.a)}–${fmtT(x.b)}</b> · ${fmtDur((x.b-x.a)/1000)}`,
         "przerwy: "+appsTxt(appsIn(D,x.a,x.b)))).join("")||'<p class="note">brak</p>')+`<p class="note">Wyłączony ekran, brak aplikacji i brak ruchu przez co najmniej 3 h nocą. To szacunek, nie pomiar.</p>`;break;
   case "kroki":{const st=D.stp;const hr=new Array(24).fill(0);let pv=null;for(const e of st){if(pv!=null){const d=e.n>=pv?e.n-pv:e.n;if(d<20000&&e.t>=D.t0)hr[new Date(e.t).getHours()]+=d;}pv=e.n;}
       const mx=Math.max(1,...hr);h=`<b>👣 Kroki – ${nf0.format(hr.reduce((a,b)=>a+b,0))}</b><div class="dtBars">${hr.map((v,i)=>`<div class="dtBar" data-t="${D.t0+i*36e5}" title="${i}:00"><i style="height:${Math.round(v/mx*100)}%"></i><span>${i}</span></div>`).join("")}</div>`+
@@ -2296,6 +2326,10 @@ function lifeDetail(kind,t){const D=LIFE;if(!D)return "";const ev=D.ev;let h="";
   case "temp":case "opad":{const w=D.wx;if(!w||!w.t){h='<p class="note">brak danych pogodowych</p>';break;}
       h=`<b>🌡️ Pogoda godzina po godzinie</b> <span class="note">${esc(w.src)}, Open-Meteo</span><table class="dtW"><tr><th>godz.</th><th>°C</th><th>mm</th></tr>${w.t.map((x,i)=>`<tr data-t="${x}"><td>${fmtT(x)}</td><td>${nf1.format(w.temp[i])}</td><td>${w.pr[i]?nf1.format(w.pr[i]):""}</td></tr>`).join("")}</table>`;break;}
   case "prs":{const p=ev.filter(e=>e.ty==="prs");h=`<b>🧪 Ciśnienie (na wysokości telefonu)</b><table class="dtW"><tr><th>godz.</th><th>hPa</th></tr>${p.filter((e,i)=>i%3===0).map(e=>`<tr data-t="${e.t}"><td>${fmtT(e.t)}</td><td>${nf1.format(e.hpa)}</td></tr>`).join("")}</table>`;break;}
+  case "tetno":{const hr=D.hr.filter(e=>e.t>=D.t0&&e.t<D.t1);const rh=ev.filter(e=>e.ty==="rhr");if(!hr.length){h='<p class="note">brak danych z zegarka</p>';break;}
+      const by=new Array(24).fill(null).map(()=>[]);for(const e of hr)by[new Date(e.t).getHours()].push(e);
+      h=`<b>❤️ Tętno z zegarka</b> · min ${Math.min(...hr.map(e=>e.mn||e.bpm))} · maks ${Math.max(...hr.map(e=>e.mx||e.bpm))}${rh.length?" · spoczynkowe "+rh[rh.length-1].bpm:""} uderzeń/min<table class="dtW"><tr><th>godz.</th><th>średnio</th><th>min–maks</th></tr>${by.map((l,i)=>l.length?`<tr data-t="${D.t0+i*36e5}"><td>${i}:00</td><td>${Math.round(l.reduce((a,e)=>a+e.bpm,0)/l.length)}</td><td>${Math.min(...l.map(e=>e.mn||e.bpm))}–${Math.max(...l.map(e=>e.mx||e.bpm))}</td></tr>`:"").join("")}</table>`;break;}
+  case "kcal":{const kc=ev.filter(e=>e.ty==="kcal"&&e.t>=D.t0&&e.t<D.t1);h=`<b>🔥 Kalorie z zegarka – ${nf0.format(kc.reduce((a,e)=>a+e.n,0))} kcal</b>`+kc.map(e=>tr(e.t,`${fmtT(e.t)}–${fmtT(e.t+36e5)} · <b>${nf0.format(e.n)}</b> kcal`)).join("");break;}
   case "chwila":{/* co działo się w tej chwili (±5 min) */const a=t-5*60e3,b=t+5*60e3;const st=lifeState(D,t);
       const sc=D.scr.find(([p,q])=>t>=p&&t<q);const apps=appsIn(D,a,b);
       const near=ev.filter(e=>e.t>=a-25*60e3&&e.t<=b&&["foto","alarm"].includes(e.ty));const cs=D.cs.filter(c=>c.t>=a-10*60e3&&c.t<=b);
@@ -2315,11 +2349,11 @@ function showDetail(kind,t){const I=$("odInfo");if(!I)return;I.classList.remove(
 
 /* ================= PODSUMOWANIE TYGODNIA ================= */
 const WKM=[{id:"sen",ic:"🌙",n:"Sen",u:"h"},{id:"kroki",ic:"👣",n:"Kroki",u:""},{id:"praca",ic:"👮",n:"Praca",u:"h"},{id:"jazda",ic:"🚗",n:"Jazda",u:"h"},
-  {id:"km",ic:"🧭",n:"Kilometry",u:"km"},{id:"ekran",ic:"📱",n:"Telefon",u:"h"},{id:"apki",ic:"🧩",n:"Aplikacje",u:"h"},{id:"dom",ic:"🏠",n:"Dom",u:"h"}];
+  {id:"km",ic:"🧭",n:"Kilometry",u:"km"},{id:"ekran",ic:"📱",n:"Telefon",u:"h"},{id:"apki",ic:"🧩",n:"Aplikacje",u:"h"},{id:"dom",ic:"🏠",n:"Dom",u:"h"},{id:"rhr",ic:"❤️",n:"Tętno spocz.",u:""},{id:"kcal",ic:"🔥",n:"Kalorie",u:""}];
 let WKSEL=localStorage.getItem("osczasu-wk")||"sen";
 async function weekStats(k){const out=[];
   for(let i=6;i>=0;i--){const d=dayShift(k,-i);const [y,m,dd]=d.split("-").map(Number);const t0=new Date(y,m-1,dd).getTime(),t1=new Date(y,m-1,dd+1).getTime();
-    const r={k:d,sen:null,kroki:null,praca:0,jazda:0,km:0,ekran:null,apki:null,dom:0};
+    const r={k:d,sen:null,kroki:null,praca:0,jazda:0,km:0,ekran:null,apki:null,dom:0,rhr:null,kcal:null};
     let segs=[];if(INDEX.days[d]){const x=await loadDay(d);if(x){const A=analyzeDay(x);segs=A.segs;}}
     for(const s of segs){const dt=(s.t1-s.t0)/36e5;if(s.c==="drive")r.jazda+=dt;if(s.c!=="stay")r.km+=(s.d||0)/1000;
       if(s.c==="stay"){const p=placeAt(s.lat,s.lon);if(isWorkPl(p))r.praca+=dt;if(p&&tileOf(p)==="Dom")r.dom+=dt;}}
@@ -2328,6 +2362,10 @@ async function weekStats(k){const out=[];
       let pv=(evP.filter(e=>e.ty==="stp").pop()||{}).n;let st=0,has=false;for(const e of ev)if(e.ty==="stp"){has=true;if(pv!=null)st+=e.n>=pv?e.n-pv:e.n;pv=e.n;}r.kroki=has?st:null;
       const sc=intervals(ev.filter(e=>e.ty==="scr"),e=>e.v>0,e=>e.v===0,t0,t1);r.ekran=sc.length?sc.reduce((a,[p,q])=>a+q-p,0)/36e5:null;
       const ap=ev.filter(e=>e.ty==="app");r.apki=ap.length?ap.reduce((a,e)=>a+(Math.min(e.e,t1)-Math.max(e.t,t0)),0)/36e5:null;}
+    {const gs=evP.concat(ev).filter(e=>e.ty==="gsen"&&e.e>t0&&e.t<t1);if(gs.length)r.sen=gs.reduce((a,x)=>a+(Math.min(x.e,t1)-Math.max(x.t,t0)),0)/36e5;
+      const g=ev.filter(e=>e.ty==="gstp"&&e.t>=t0&&e.t<t1);if(g.length)r.kroki=g.reduce((a,e)=>a+e.n,0);
+      const rh=ev.filter(e=>e.ty==="rhr");if(rh.length)r.rhr=rh[rh.length-1].bpm;
+      const kc=ev.filter(e=>e.ty==="kcal"&&e.t>=t0&&e.t<t1);if(kc.length)r.kcal=kc.reduce((a,e)=>a+e.n,0);}
     if(!segs.length){r.praca=r.jazda=r.km=r.dom=null;}
     out.push(r);}
   return out;}
