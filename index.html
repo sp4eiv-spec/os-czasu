@@ -189,7 +189,7 @@ a.btn{display:inline-block;text-decoration:none;color:inherit}a.btn.pri{color:#f
       <button id="bDrvSet" class="sm">⚙ Dysk</button>
     </div>
     <div id="drvInfo" class="note" style="margin-top:6px"></div>
-    <div id="msg" class="msg"></div>
+    <div id="msg" class="msg"></div><div id="eivBan"></div>
   </div>
 
   <div id="dayBar" class="card" style="display:none">
@@ -395,7 +395,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="4.12.2026 23:55";
+const APPVER="4.12.2026 23:58";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -1434,7 +1434,7 @@ async function driveSync(interactive){
         const m=new Map(CALLS.map(c=>[c.t,c]));for(const c of arr)m.set(c.t,c);CALLS=[...m.values()].sort((a,b)=>a.t-b.t);
         if(IDB)await kvSet("calls",CALLS);st.__calls=f.id+"@"+f.modifiedTime;if(IDB)await kvSet("sync",st);}}
       catch(e){errs.push("połączenia: "+e.message);}}
-    let phN=0;try{phN=await phoneSync(interactive);}catch(e){errs.push("telefon: "+e.message);}
+    let phN=0;try{phN=await phoneSync(interactive);if(phN){try{localStorage.setItem("osczasu-eiv","ok");}catch(e){}eivBanner();}}catch(e){errs.push("telefon: "+e.message);}
     if(phN&&!keys.length&&cur)show(cur,true);
     D.lastSync=Date.now();saveD();
     msg((todo.length?`Dysk: przetworzono plików ${todo.length}, punktów ${nf0.format(n)}.`:"Dysk: brak nowych plików.")+(callsNew?` Nowe połączenia: ${callsNew}.`:"")+(missing.length?` Brak folderu: ${missing.join(", ")}.`:"")+(errs.length?" Problemy: "+errs.join(" · "):""),!!errs.length);
@@ -1517,6 +1517,7 @@ function calendarHTML(m){
 /* ================= aplikacja (PWA) ================= */
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{});}
 (async()=>{await initStore();driveUI();
+  setTimeout(eivBanner,500);
   if(proxyFromHash())return;
   if((driveReady()||proxyOk())&&D.syncAuto&&(tokOk()||proxyOk()))driveSync(false);})();
 setInterval(driveUI,60000);
@@ -1970,6 +1971,13 @@ async function renderOD(k,A,tok){const box=$("odCard");if(!box)return;
 function L_photo(la,lo){if(!window.L||!MAP)return;L.marker([la,lo],{icon:L.divIcon({className:"",html:`<div class="alm" style="border-color:#1971c2">📷</div>`,iconSize:[22,22],iconAnchor:[11,11]})}).addTo(MAP);}
 
 /* przycisk „Połącz aplikację Oś czasu-EIV” w oknie ustawień Dysku */
+function eivBanner(){const el=$("eivBan");if(!el)return;let st="";try{st=localStorage.getItem("osczasu-eiv")||"";}catch(e){}
+  if(!proxyOk()||st==="ok"||st==="ukryj"||!/Android/i.test(navigator.userAgent)){el.innerHTML="";return;}
+  const q=`u=${encodeURIComponent(D.proxy)}&k=${encodeURIComponent(D.pkey)}`;
+  el.innerHTML=`<div class="card" style="margin-top:8px;border:2px solid var(--acc)"><b>📲 Połącz aplikację Oś czasu-EIV</b><p class="note" style="margin:4px 0 8px">Jedno dotknięcie – aplikacja na telefonie dostanie adres i klucz Twojego Dysku i zacznie wysyłać dane czujników.</p>
+    <div class="row"><a class="btn pri" id="eivGo" href="intent://konfig?${q}#Intent;scheme=osczasu;package=pl.sp4eiv.osczasu;S.browser_fallback_url=${encodeURIComponent("https://github.com/sp4eiv-spec/os-czasu/releases/latest/download/os-czasu-eiv.apk")};end">Połącz teraz</a><span class="grow"></span><button class="sm" id="eivNo">Ukryj</button></div></div>`;
+  $("eivGo").onclick=()=>{try{localStorage.setItem("osczasu-eiv","klik");}catch(e){}};
+  $("eivNo").onclick=()=>{try{localStorage.setItem("osczasu-eiv","ukryj");}catch(e){}eivBanner();};}
 function eivLinkHTML(){if(!proxyOk())return `<p class="note">Aby połączyć aplikację Oś czasu-EIV, najpierw ustaw samoczynne pobieranie z Dysku (link z programem Dysku).</p>`;
   const q=`u=${encodeURIComponent(D.proxy)}&k=${encodeURIComponent(D.pkey)}`;
   return `<div class="card" style="padding:8px;margin:8px 0"><b>📲 Aplikacja Oś czasu-EIV (Android)</b>
