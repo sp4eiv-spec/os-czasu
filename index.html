@@ -86,6 +86,39 @@ svg{display:block;width:100%;height:auto}
 .numg{display:flex;gap:2px;white-space:nowrap}
 .call.sm{display:inline-block;width:18px;height:18px;font-size:10px;line-height:15px;vertical-align:middle;border-width:1px}.cl1{cursor:pointer;white-space:nowrap;margin-right:8px}
 .call{width:24px;height:24px;border-radius:50%;border:2px solid #000;color:#fff;font-size:13px;line-height:20px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+
+.odwrap{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.odlabs{flex:0 0 92px;border-right:1px solid var(--line);background:var(--card);z-index:1}
+.odlab{display:flex;align-items:center;gap:5px;padding:0 5px;font-size:11px;line-height:1.15;color:var(--mut);overflow:hidden;box-sizing:border-box}
+.odlab>span:first-child{font-size:15px}.odlab b{color:var(--fg);font-weight:600}
+.odsc{flex:1;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.odsvg{display:block;font-family:system-ui;max-width:none!important;width:auto!important;height:auto!important}
+.odbg{fill:transparent}.odlane:nth-child(even) .odbg{fill:rgba(127,127,127,.06)}
+.odgl{stroke:rgba(127,127,127,.18);stroke-width:1}.odg6{stroke:rgba(127,127,127,.4)}
+.odax{font-size:10px;fill:var(--mut)}.odt{font-size:10.5px;fill:#fff;font-weight:600;pointer-events:none}
+.ods{font-size:12px;pointer-events:none}.odwx{font-size:13px}
+.odc{fill:var(--card);stroke:#888;stroke-width:1.2}
+.odi{cursor:pointer;transform-box:fill-box;transform-origin:left center;animation:odIn .7s cubic-bezier(.2,.8,.2,1) both}
+.odb{transform-origin:center bottom;animation:odUp .7s cubic-bezier(.2,.8,.2,1) both}
+.odp{transform-origin:center;animation:odPop .5s cubic-bezier(.3,1.6,.5,1) both}
+.odi:hover rect,.odi:hover circle{filter:brightness(1.15)}
+.odsel rect,.odsel circle{stroke:var(--fg);stroke-width:2}
+.oda .odc{stroke:#c92a2a;stroke-width:2;animation:odPulse 1.6s ease-in-out infinite}
+.odline{stroke-dasharray:3000;stroke-dashoffset:3000;animation:odDraw 1.6s ease-out forwards;stroke-linejoin:round}
+.odnow line{stroke:#e03131;stroke-width:2;stroke-dasharray:4 3}.odnow circle{fill:#e03131;animation:odPulse 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes odIn{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+@keyframes odUp{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes odPop{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes odPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(1.35)}}
+@keyframes odDraw{to{stroke-dashoffset:0}}
+.odinfo{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(127,127,127,.08);font-size:13px;min-height:20px}
+.odimg{display:block;max-width:100%;max-height:260px;border-radius:8px;margin-top:6px}
+.odpick{flex-wrap:wrap;gap:6px 12px;margin:4px 0 8px;font-size:13px}
+.odtop{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.odchip{border:2px solid #999;border-radius:12px;padding:1px 8px;font-size:12px}
+.odzm{display:inline-flex;gap:3px;margin-right:6px}
+.alm{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #c92a2a;display:flex;align-items:center;justify-content:center;font-size:11px;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+@media (prefers-reduced-motion:reduce){.odi,.odb,.odp,.odline,.odnow circle,.oda .odc{animation:none!important;stroke-dashoffset:0}}
+a.btn{display:inline-block;text-decoration:none;color:inherit}a.btn.pri{color:#fff}
 </style>
 </head>
 <body>
@@ -313,7 +346,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="4.12.2026 22:00";
+const APPVER="4.12.2026 23:30";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -745,6 +778,7 @@ async function show(k,keepView){
       <input id="pRng" type="range" min="0" max="1000" value="0"><span id="pInfo" class="note"></span></div>
     <div class="chHdr"><b>Prędkość${P.some(p=>p.hr!=null)?" i tętno":""}</b></div><div id="chart"></div>
     <div class="legend" id="legend"></div></div>`;
+  if(!PERIOD)h+=`<div class="card" id="odCard"><p class="note">⏱ Oś dnia – wczytywanie…</p></div>`;
   h+=`<div class="card"><div class="row" style="margin-bottom:4px"><b class="grow">Oś czasu</b>
       <button class="sm" id="eRap">Raport</button>${PERIOD?"":`<button class="sm" id="eCsv">CSV</button><button class="sm" id="eGpx">GPX</button>${driveReady()?'<button class="sm" id="eDrv">Na Dysk</button>':""}<button class="sm" id="eDel">Usuń dzień</button>`}</div><ul class="tl" id="tl"></ul></div>`;
   h+=callsCard(A);
@@ -755,7 +789,7 @@ async function show(k,keepView){
   $("cCalls").onchange=e=>{SHOWCALLS=e.target.checked;try{localStorage.setItem("osczasu-calls",SHOWCALLS?"1":"0");}catch(x){}show(cur,true);};
   if(PERIOD)bindPeriodBanner();
   initMap();if(mv&&MAP){MAP.setView(mv.c,mv.z);_kb=true;}drawTrack();drawChart(!!mv);buildTimeline(d);setupPlay();bindCalls();if(mv)window.scrollTo(0,sy);
-  if(!PERIOD)fillTileLast(k,tok,dw);
+  if(!PERIOD){fillTileLast(k,tok,dw);renderOD(k,A,tok).catch(e=>{const c=$("odCard");if(c)c.innerHTML=`<p class="note">Oś dnia: błąd – ${esc(e.message)}</p>`;});drawAlarms(k,tok).catch(()=>{});}
   $("eRap").onclick=()=>dayReport(k);if($("eCsv"))$("eCsv").onclick=()=>exportCSV(k,false);if($("eGpx"))$("eGpx").onclick=()=>exportGPX(k,false);if($("eDrv"))$("eDrv").onclick=async()=>{try{await exportCSV(k,true);await exportGPX(k,true);}catch(e){msg("Dysk: "+e.message,true);}};if($("eDel"))$("eDel").onclick=()=>askDelete(k);
 }
 function initMap(){
@@ -1204,7 +1238,8 @@ async function exportGPX(k,toDrive){
 }
 /* ================= kopia zapasowa ================= */
 $("bBak").onclick=()=>{
-  dlg(`<h2>Kopia zapasowa</h2><p class="note">Plik zawiera wszystkie dni, korekty i miejsca. Przechowywać poza telefonem (np. na dysku). Odtworzenie łączy dane z kopią.</p>
+  dlg(`<h2>Kopia zapasowa</h2><p class="note">Kopia zawiera wszystkie dni, korekty i miejsca. ${proxyOk()?`Zapisuje się sama na Twoim Dysku Google (folder „Oś czasu – telefon/kopia”) co najmniej co 3 godziny po nowych danych. Ostatnia: <b>${D.lastBak?new Date(D.lastBak).toLocaleString("pl-PL"):"jeszcze nie było"}</b>.`:"Przechowywać poza telefonem."} Odtworzenie łączy dane z kopią.</p>
+   <p class="note"><b>Przeniesienie na nowy telefon:</b> na nowym telefonie otwórz link z programem Dysku (ten sam co przy pierwszym ustawieniu), potem Kopia → „Odtwórz z Dysku”.</p>
    <div class="row"><button id="bED" class="pri">Kopia na Dysk Google</button><button id="bRD">Odtwórz z Dysku</button></div>
    <div class="row" style="margin-top:8px"><button id="bE">Kopia do pliku</button><label class="btn" for="bF">Odtwórz z pliku</label><input id="bF" type="file" accept=".json"><span class="grow"></span><button id="bQ">Zamknij</button></div><p id="bI" class="note"></p>`);
   $("bQ").onclick=closeDlg;
@@ -1350,6 +1385,8 @@ async function driveSync(interactive){
         const m=new Map(CALLS.map(c=>[c.t,c]));for(const c of arr)m.set(c.t,c);CALLS=[...m.values()].sort((a,b)=>a.t-b.t);
         if(IDB)await kvSet("calls",CALLS);st.__calls=f.id+"@"+f.modifiedTime;if(IDB)await kvSet("sync",st);}}
       catch(e){errs.push("połączenia: "+e.message);}}
+    let phN=0;try{phN=await phoneSync(interactive);}catch(e){errs.push("telefon: "+e.message);}
+    if(phN&&!keys.length&&cur)show(cur,true);
     D.lastSync=Date.now();saveD();
     msg((todo.length?`Dysk: przetworzono plików ${todo.length}, punktów ${nf0.format(n)}.`:"Dysk: brak nowych plików.")+(callsNew?` Nowe połączenia: ${callsNew}.`:"")+(missing.length?` Brak folderu: ${missing.join(", ")}.`:"")+(errs.length?" Problemy: "+errs.join(" · "):""),!!errs.length);
     if(keys.length){keys.sort();refreshDays(interactive||cur===lastBefore||!cur?keys[keys.length-1]:cur,!interactive&&(cur===keys[keys.length-1]));autoBackup();}
@@ -1360,17 +1397,33 @@ async function driveSync(interactive){
 }
 async function appFolder(interactive){return ensureFolder("Oś czasu",null,interactive);}
 async function driveBackup(interactive){
+  if(proxyOk())return proxyBackup();
   const fid=await appFolder(interactive);await uploadFile("os-czasu-kopia.json",await buildBackup(),"application/json",fid,interactive);
   D.lastBak=Date.now();saveD();driveUI();
 }
 async function driveGetBackup(){
+  if(proxyOk()){const t=await proxyGetBackup();if(t)return t;if(!driveReady())throw new Error("brak kopii na Dysku (folder „Oś czasu – telefon/kopia”)");}
   const fid=await findFolder("Oś czasu",null,true);if(!fid)throw new Error("brak folderu „Oś czasu” na Dysku");
   const q=`name='os-czasu-kopia.json' and ${qs(fid)} in parents and trashed=false`;
   const r=await(await gapi("files?q="+encodeURIComponent(q)+"&fields=files(id)",{},true)).json();if(!r.files||!r.files[0])throw new Error("brak pliku kopii na Dysku");
   return await(await gapi(`files/${r.files[0].id}?alt=media`,{},true)).text();
 }
 let bakTimer=null;
-function autoBackup(){if(!driveReady()||!D.bakAuto||!tokOk())return;clearTimeout(bakTimer);
+/* kopia przez program Dysku (bez logowania): Mój dysk / Oś czasu – telefon / kopia / os-czasu-kopia.json.gz */
+async function proxyBackup(){const txt=await buildBackup();
+  const gz=await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  const u8=new Uint8Array(gz);let bin="";for(let i=0;i<u8.length;i+=32768)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));
+  const r=await fetch(D.proxy,{method:"POST",body:JSON.stringify({k:D.pkey,items:[{sub:"kopia",name:"os-czasu-kopia.json.gz",ct:"application/gzip",mode:"replace",b64:btoa(bin)}]}),signal:AbortSignal.timeout(180000)});
+  const j=await r.json();const o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.b64||""),c=>c.charCodeAt(0))));
+  if(!o.ok)throw new Error((o.error&&o.error.message)||"zapis nieudany");
+  D.lastBak=Date.now();saveD();driveUI();return u8.length;}
+async function proxyGetBackup(){const pf=await findFolder("Oś czasu – telefon",null,false);if(!pf)return null;const kf=await findFolder("kopia",pf,false);if(!kf)return null;
+  const f=(await listFiles(kf,false)).find(f=>f.name==="os-czasu-kopia.json.gz");if(!f)return null;
+  const buf=await(await gapi(`files/${f.id}?alt=media`,{},false)).arrayBuffer();
+  return await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();}
+function autoBackup(){if(proxyOk()){if(D.bakAuto===false||Date.now()-(D.lastBak||0)<3*3600e3)return;clearTimeout(bakTimer);
+    bakTimer=setTimeout(()=>proxyBackup().catch(e=>msg("Kopia na Dysk: "+e.message,true)),8000);return;}
+  if(!driveReady()||!D.bakAuto||!tokOk())return;clearTimeout(bakTimer);
   bakTimer=setTimeout(()=>driveBackup(false).catch(e=>msg("Kopia na Dysk: "+e.message,true)),4000);}
 /* zapis eksportu: plik w telefonie albo Dysk (folder „Oś czasu/Eksport”) */
 async function out(name,data,type,toDrive){
@@ -1392,6 +1445,7 @@ function driveDlg(){
    <label class="f">Połączenia telefoniczne na mapie (pliki calls-….xml z aplikacji SMS Backup &amp; Restore) <input id="gK" type="checkbox" ${D.calls?"checked":""}></label>
    <label class="f">Automatyczna kopia na Dysk po zmianach <input id="gB" type="checkbox" ${D.bakAuto?"checked":""}></label>
    <p class="note">Adres tej strony do wpisania w Google Cloud jako „Authorized JavaScript origin”: <b>${esc(location.origin)}</b>${location.protocol!=="https:"?" – <b>strona nie jest otwarta przez https://, logowanie Google nie zadziała</b>":""}</p>
+   ${eivLinkHTML()}
    <div class="row"><button id="gX">Wyloguj</button><button id="gR">Pobierz wszystko ponownie</button><span class="grow"></span><button id="gQ">Anuluj</button><button id="gOk" class="pri">Zapisz i połącz</button></div>`);
   $("gQ").onclick=closeDlg;
   $("gX").onclick=()=>{try{if(TOK&&window.google&&google.accounts)google.accounts.oauth2.revoke(TOK.access_token,()=>{});}catch(e){}TOK=null;try{localStorage.removeItem("osczasu-tok");}catch(e){}driveUI();closeDlg();msg("Wylogowano z Google.");};
@@ -1618,5 +1672,220 @@ function histShow(c){const R=$("hRes");const H=c.hits.slice().sort((a,b)=>b.t0-a
     <div class="scroll"><table><tr><th>Dzień</th><th>Od – do</th><th>Czas</th></tr>${H.map((s,i)=>`<tr data-hv="${i}" style="cursor:pointer"><td>${dayLabel(dateKey(s.t0))}</td><td>${span(s)}</td><td>${s.open?"co najmniej ":""}${fmtDur(dur(s))}</td></tr>`).join("")}</table></div>
     <p class="note">Dotknij wiersza, aby otworzyć ten dzień na osi czasu. Pobyty trwające przez północ są liczone w całości.</p>`;
   R.querySelectorAll("[data-hv]").forEach(tr=>tr.onclick=async()=>{const s=H[+tr.dataset.hv];closeDlg();PERIOD=null;$("sumView").style.display="none";$("view").style.display="";cur=dateKey(s.t0);$("daySel").value=cur;await show(cur);if(MAP)MAP.setView([s.lat,s.lon],16);});}
+/* ================= OŚ DNIA – pozioma oś czasu z danymi telefonu (aplikacja Oś czasu-EIV) ================= */
+const PHF="Oś czasu – telefon";
+const PHC=new Map();
+async function phDay(k){if(PHC.has(k))return PHC.get(k);let a=null;try{a=IDB?await kvGet("ph:"+k):null;}catch(e){}a=a||[];PHC.set(k,a);return a;}
+/* pobranie danych z Dysku – wywoływane z synchronizacji */
+async function phoneSync(interactive){let n=0;
+  const pf=await findFolder(PHF,null,interactive);if(!pf)return 0;
+  const st=(IDB&&await kvGet("sync"))||{};
+  const df=await findFolder("dane",pf,interactive);
+  if(df){const fs=(await listFiles(df,interactive)).filter(f=>/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f.name));
+    for(const f of fs){if(st["ph:"+f.id]===f.modifiedTime)continue;msg("Dysk: dane telefonu – "+f.name);
+      const txt=await(await gapi(`files/${f.id}?alt=media`,{},interactive)).text();
+      const arr=[];for(const l of txt.split("\n")){if(!l.trim())continue;try{arr.push(JSON.parse(l));}catch(e){}}
+      arr.sort((a,b)=>a.t-b.t);const k=f.name.slice(0,10);if(IDB)await kvSet("ph:"+k,arr);PHC.set(k,arr);st["ph:"+f.id]=f.modifiedTime;n++;}}
+  const zf=await findFolder("zdjecia",pf,interactive);
+  if(zf){const fs=await listFiles(zf,interactive);const m={};for(const f of fs)m[f.name]=f.id;if(IDB)await kvSet("phfoto",m);PHFOTO=m;}
+  if(IDB)await kvSet("sync",st);return n;}
+let PHFOTO=null;
+async function photoUrl(name){if(!PHFOTO)PHFOTO=(IDB&&await kvGet("phfoto"))||{};const id=PHFOTO[name];if(!id)return null;
+  let b=IDB?await kvGet("img:"+id):null;
+  if(!b){const r=await gapi(`files/${id}?alt=media`,{},false);b=await r.blob();if(IDB)try{await kvSet("img:"+id,b);}catch(e){}}
+  return URL.createObjectURL(b);}
+
+/* ---------- pogoda (Open-Meteo: modele ICON / ECMWF, dane godzinowe) ---------- */
+async function weatherDay(k,lat,lon){const key="wx:"+k;let w=IDB?await kvGet(key):null;
+  const old=k>=dayShift(dateKey(Date.now()),-1);
+  if(w&&!(old&&Date.now()-w.at>3*3600e3))return w;
+  const ago=(Date.now()-new Date(k+"T12:00").getTime())/864e5;
+  const base=ago>85?"https://archive-api.open-meteo.com/v1/archive":"https://api.open-meteo.com/v1/forecast";
+  const u=`${base}?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=temperature_2m,precipitation,weather_code&start_date=${k}&end_date=${k}&timezone=Europe%2FWarsaw`;
+  try{const o=await(await fetch(u,{signal:AbortSignal.timeout(15000)})).json();if(!o.hourly)return w;
+    w={at:Date.now(),lat,lon,src:ago>85?"ERA5 (reanaliza)":"model ICON/ECMWF (best match)",
+      t:o.hourly.time.map(s=>new Date(s).getTime()),temp:o.hourly.temperature_2m,pr:o.hourly.precipitation,wc:o.hourly.weather_code};
+    if(IDB)await kvSet(key,w);}catch(e){}
+  return w;}
+
+/* ---------- alarmy OSP: miejscowość z treści → remiza ---------- */
+const ALRC=new Map();
+function alarmTowns(a){const t=[a.ti,a.tx,a.sub,a.ln].filter(Boolean).join(" ");
+  const c=new Set();const re=/\b([A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+(?:[ -][A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+)?)\b/g;let m;
+  while((m=re.exec(t)))if(!/^(Alarm|Pożar|Wyjazd|Zdarzenie|Miejscowość|Gmina|Powiat|Ulica|Ul|OSP|PSP|KSRG|JRG|SK|KP|KPP|Policja|Pogotowie|Ratownictwo|Wypadek|Kolizja|Zadysponowanie|Godz|Dnia|Uwaga|Selekt|SelektAlarm|Test|Inne|Plama|Drzewo|Pomoc|Zagrożenie)$/i.test(m[1]))c.add(m[1]);
+  return [...c].slice(0,6);}
+async function alarmPlace(a){
+  for(const town of alarmTowns(a)){const nk=normPL(town);
+    const own=PLACES.find(p=>(p.kind==="OSP / remiza"||/remiza|osp/i.test(p.name))&&normPL(p.name).includes(nk));
+    if(own)return {lat:own.lat,lon:own.lon,town,src:"Twoje miejsce: "+own.name};
+    if(ALRC.has(nk)){const r=ALRC.get(nk);if(r)return r;continue;}
+    let r=IDB?await kvGet("alr:"+nk):undefined;
+    if(r===undefined){r=null;
+      try{const o=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(town)}&osm_tag=place&limit=5&lat=54.17&lon=21.14`,{signal:AbortSignal.timeout(15000)})).json();
+        const pl=(o.features||[]).find(f=>normPL(f.properties.name||"")===nk&&hav(54.17,21.14,f.geometry.coordinates[1],f.geometry.coordinates[0])<60000);
+        if(pl){const [lo,la]=pl.geometry.coordinates;
+          const q=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent("straż pożarna "+town)}&osm_tag=amenity:fire_station&limit=8&lat=${la}&lon=${lo}`,{signal:AbortSignal.timeout(15000)})).json();
+          const fs=(q.features||[]).map(f=>({f,d:hav(la,lo,f.geometry.coordinates[1],f.geometry.coordinates[0])})).filter(x=>x.d<2500).sort((a,b)=>a.d-b.d)[0];
+          if(fs)r={lat:fs.f.geometry.coordinates[1],lon:fs.f.geometry.coordinates[0],town,src:"remiza (OpenStreetMap)"+(fs.f.properties.name?": "+fs.f.properties.name:"")};}}
+      catch(e){r=undefined;}
+      if(r!==undefined&&IDB)await kvSet("alr:"+nk,r);}
+    ALRC.set(nk,r||null);if(r)return r;}
+  return null;}
+function alarmText(a){return [a.ti,a.tx].filter(Boolean).join(" – ");}
+async function drawAlarms(k,tok){const ev=(await phDay(k)).filter(e=>e.ty==="alarm");if(!ev.length||!MAP||!window.L)return;
+  const g=L.layerGroup().addTo(MAP);
+  for(const a of ev){const p=await alarmPlace(a);if(tok!==renderTok)return;if(!p)continue;
+    L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="alm">🚒</div>`,iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:600}).addTo(g)
+      .bindPopup(`<b>Alarm OSP</b> · ${dayLabel(k)}<br><b>${fmtT(a.t)}</b> – ${esc(p.town)}<br>${esc(alarmText(a)).slice(0,300)}<br><span style="color:#666">${esc(p.src)}</span>`);}}
+
+/* ---------- budowa pasów ---------- */
+const ODL=[
+  {id:"ruch",ic:"🧭",n:"Ruch (GPS)"},{id:"miejsca",ic:"📍",n:"Miejsca"},{id:"akt",ic:"🏃",n:"Aktywność"},
+  {id:"kroki",ic:"👣",n:"Kroki"},{id:"ekran",ic:"📱",n:"Ekran"},{id:"apki",ic:"🧩",n:"Aplikacje"},
+  {id:"tel",ic:"☎️",n:"Rozmowy"},{id:"foto",ic:"📷",n:"Zdjęcia"},{id:"alarm",ic:"🚒",n:"Alarmy OSP"},
+  {id:"bat",ic:"🔋",n:"Bateria"},{id:"sen",ic:"🌙",n:"Sen"},{id:"szarp",ic:"💥",n:"Szarpnięcia"},
+  {id:"prs",ic:"🧪",n:"Ciśnienie"},{id:"temp",ic:"🌡️",n:"Temperatura"},{id:"opad",ic:"🌧️",n:"Opady"}];
+let ODS={};try{ODS=JSON.parse(localStorage.getItem("osczasu-od")||"{}");}catch(e){}
+const odOn=id=>ODS[id]!==false;const odSave=()=>{try{localStorage.setItem("osczasu-od",JSON.stringify(ODS));}catch(e){}};
+let ODZ=+(localStorage.getItem("osczasu-odz")||1)||1;
+const ACTC={auto:"drive",pieszo:"walk",bieg:"run",rower:"bike"};
+const ACTI={auto:"🚗",pieszo:"🚶",bieg:"🏃",rower:"🚲",bezruch:"⏸"};
+const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h%360;};
+function intervals(ev,on,off,t0,t1){const out=[];let s=null;for(const e of ev){if(on(e)){if(s==null)s=e.t;}else if(off(e)){if(s!=null){out.push([s,e.t]);s=null;}}}
+  if(s!=null)out.push([s,Math.min(t1,Date.now())]);return out.map(([a,b])=>[Math.max(a,t0),Math.min(b,t1)]).filter(([a,b])=>b>a);}
+function sleepEst(evAll,segs,t0,t1){
+  const scr=evAll.filter(e=>e.ty==="scr"||e.ty==="app"||e.ty==="off"||e.ty==="boot");if(scr.length<2)return [];
+  const on=[];let s=null;
+  for(const e of scr){if(e.ty==="app"){on.push([e.t,e.e||e.t]);continue;}
+    if(e.ty==="scr"&&e.v>0){if(s==null)s=e.t;}else if(s!=null){on.push([s,e.t]);s=null;}}
+  if(s!=null)on.push([s,Date.now()]);
+  on.sort((a,b)=>a[0]-b[0]);
+  /* krótkie zerknięcia (< 4 min) nie przerywają snu */
+  const act=on.filter(([a,b])=>b-a>=4*60e3);
+  const first=scr[0].t,last=scr[scr.length-1].t;const gaps=[];let p=first;
+  for(const [a,b] of act){if(a>p)gaps.push([p,a]);p=Math.max(p,b);}if(last>p)gaps.push([p,last]);
+  const mv=segs.filter(x=>x.c!=="stay").map(x=>[x.t0,x.t1]);
+  return gaps.filter(([a,b])=>{if(b-a<3*3600e3)return false;const mid=new Date((a+b)/2).getHours();if(!(mid>=21||mid<=11))return false;
+      const mvT=mv.reduce((s,[x,y])=>s+Math.max(0,Math.min(b,y)-Math.max(a,x)),0);return mvT<15*60e3;})
+    .map(([a,b])=>({a,b,ca:Math.max(a,t0),cb:Math.min(b,t1)})).filter(x=>x.cb>x.ca);}
+
+async function renderOD(k,A,tok){const box=$("odCard");if(!box)return;
+  const [y,m,d]=k.split("-").map(Number);const t0=new Date(y,m-1,d).getTime(),t1=new Date(y,m-1,d+1).getTime();
+  const ev=await phDay(k);const evPrev=await phDay(dayShift(k,-1));if(tok!==renderTok)return;
+  const P=A.P||[],segs=A.segs||[];
+  let cLat=54.168,cLon=21.137;if(P.length){cLat=P.reduce((s,p)=>s+p.lat,0)/P.length;cLon=P.reduce((s,p)=>s+p.lon,0)/P.length;}
+  const W=Math.max(320,(box.clientWidth-96)*ODZ);const X=t=>((t-t0)/(t1-t0))*W;
+  const INFO=[];const info=(html)=>{INFO.push(html);return INFO.length-1;};
+  const lanes=[];const has=ev.length>0;
+  const bar=(a,b,yy,h,col,i,txt,cls)=>{const x=X(a),w=Math.max(2,X(b)-x);return `<g class="odi ${cls||""}" data-i="${i}"><rect x="${x.toFixed(1)}" y="${yy}" width="${w.toFixed(1)}" height="${h}" rx="4" fill="${col}"/>${txt&&w>34?`<text x="${(x+4).toFixed(1)}" y="${yy+h/2+4}" class="odt">${esc(txt).slice(0,Math.floor(w/6.5))}</text>`:""}</g>`;};
+  const sym=(t,yy,s,i,cls)=>`<g class="odi ${cls||""}" data-i="${i}"><circle cx="${X(t).toFixed(1)}" cy="${yy}" r="11" class="odc"/><text x="${X(t).toFixed(1)}" y="${yy+5}" text-anchor="middle" class="ods">${s}</text></g>`;
+  const LN=(id,h,svg,extra)=>{if(odOn(id))lanes.push({id,h,svg,extra});};
+  /* ruch */
+  LN("ruch",26,segs.map(s=>bar(s.t0,s.t1,4,18,ccol(s.c),info(`<b>${s.c==="stay"?"Pobyt":CLS[s.c].n}</b> ${fmtT(s.t0)}–${fmtT(s.t1)} (${fmtDur((s.t1-s.t0)/1000)})${s.d?" · "+fmtKm(s.d):""}${s.c==="drive"&&s.score!=null?" · styl jazdy "+s.score+"%":""}`),s.c==="drive"?"🚗":s.c==="walk"?"🚶":"","odg")).join(""));
+  /* miejsca */
+  LN("miejsca",26,segs.filter(s=>s.c==="stay").map(s=>{const pl=placeAt(s.lat,s.lon);const g=GEO.get(gkey(s.lat,s.lon));const nm=pl?pl.p.name:(g?addrTxt(g):"");
+    return bar(s.t0,s.t1,4,18,pl?"#5c7cfa":"#adb5bd",info(`<b>📍 ${esc(nm||"Pobyt")}</b><br>${fmtT(s.t0)}–${fmtT(s.t1)} · ${fmtDur((s.t1-s.t0)/1000)}`),nm,"odg");}).join(""));
+  /* aktywność (telefon) */
+  {const acts={};for(const e of ev.filter(e=>e.ty==="act")){(acts[e.a]=acts[e.a]||[]).push(e);}let s="";
+    for(const a in acts){if(a==="bezruch")continue;for(const [p,q] of intervals(acts[a],e=>e.e===1,e=>e.e===0,t0,t1))
+      s+=bar(p,q,4,18,ACTC[a]?ccol(ACTC[a]):"#999",info(`<b>${ACTI[a]||""} ${a}</b> (rozpoznanie telefonu) ${fmtT(p)}–${fmtT(q)} · ${fmtDur((q-p)/1000)}`),(ACTI[a]||"")+" "+a,"odg");}
+    LN("akt",26,s||(has?"":null));}
+  /* kroki – słupki godzinowe */
+  {const st=ev.filter(e=>e.ty==="stp");const pv=evPrev.filter(e=>e.ty==="stp").pop();let prev=pv?pv.n:null;const hr=new Array(24).fill(0);
+    for(const e of st){if(prev!=null){const dlt=e.n>=prev?e.n-prev:e.n;const h=new Date(e.t).getHours();if(dlt<20000)hr[h]+=dlt;}prev=e.n;}
+    const tot=hr.reduce((a,b)=>a+b,0),mx=Math.max(1,...hr);let s="";
+    hr.forEach((v,h)=>{if(!v)return;const a=t0+h*3600e3,hh=Math.max(2,30*v/mx);s+=`<g class="odi odb" data-i="${info(`<b>👣 ${nf0.format(v)} kroków</b> w godz. ${h}:00–${h+1}:00`)}"><rect x="${(X(a)+1).toFixed(1)}" y="${34-hh}" width="${Math.max(2,X(a+3600e3)-X(a)-2).toFixed(1)}" height="${hh}" rx="2" fill="#20c997"/></g>`;});
+    LN("kroki",36,st.length?s:null,tot?nf0.format(tot):"");}
+  /* ekran */
+  {const iv=intervals(ev.filter(e=>e.ty==="scr"),e=>e.v>0,e=>e.v===0,t0,t1);const tot=iv.reduce((s,[a,b])=>s+b-a,0);
+    LN("ekran",22,iv.length?iv.map(([a,b])=>bar(a,b,4,14,"#845ef7",info(`<b>📱 Ekran włączony</b> ${fmtT(a)}–${fmtT(b)} · ${fmtDur((b-a)/1000)}`))).join(""):null,tot?fmtDur(tot/1000):"");}
+  /* aplikacje */
+  {const ap=ev.filter(e=>e.ty==="app");const sum={};
+    const s=ap.map(e=>{const a=Math.max(e.t,t0),b=Math.min(e.e||e.t,t1);sum[e.n||e.p]=(sum[e.n||e.p]||0)+(b-a);
+      return bar(a,b,4,18,`hsl(${hue(e.p)},62%,52%)`,info(`<b>🧩 ${esc(e.n||e.p)}</b><br>${fmtTs(e.t)}–${fmtTs(e.e)} · ${fmtDur(((e.e||e.t)-e.t)/1000)}`),e.n||e.p,"odg");}).join("");
+    const top=Object.entries(sum).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    LN("apki",26,ap.length?s:null,"",top.length?`<div class="odtop">${top.map(([n,v])=>`<span class="odchip" style="border-color:hsl(${hue((ap.find(e=>(e.n||e.p)===n)||{}).p)},62%,52%)">${esc(n)} <b>${fmtDur(v/1000)}</b></span>`).join("")}</div>`:"");}
+  /* rozmowy */
+  {const cs=(typeof CALLS!=="undefined"?CALLS:[]).filter(c=>c.t>=t0&&c.t<t1);
+    LN("tel",30,cs.length?cs.map(c=>c.d>60?bar(c.t,c.t+c.d*1000,6,18,CALLC[c.ty]||"#868e96",info(`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)} · ${fmtDur(c.d)}`),"☎"):sym(c.t,15,"☎",info(`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)}${c.d>0?" · "+fmtDur(c.d):""}`),"odp")).join(""):null);}
+  /* zdjęcia */
+  {const fs=ev.filter(e=>e.ty==="foto");LN("foto",30,fs.length?fs.map(f=>sym(f.t,15,"📷",info(`<b>📷 Zdjęcie</b> ${fmtTs(f.t)}${f.lat?` · <a href="#" data-fly="${f.lat},${f.lon}">pokaż na mapie</a>`:""}<div class="odph" data-ph="${esc(f.f)}">wczytywanie miniatury…</div>`),"odp")).join(""):null,fs.length?fs.length+"":"");}
+  /* alarmy */
+  {const al=ev.filter(e=>e.ty==="alarm");LN("alarm",30,al.length?al.map(a=>sym(a.t,15,"🚒",info(`<b>🚒 Alarm OSP ${fmtTs(a.t)}</b><br>${esc(alarmText(a))}${a.odbior&&a.odbior-a.t>60e3?`<br><span class="note">telefon pokazał powiadomienie o ${fmtTs(a.odbior)} (opóźnienie ${fmtDur((a.odbior-a.t)/1000)})</span>`:""}`),"odp oda")).join(""):null,al.length?al.length+"":"");}
+  /* bateria */
+  {const bt=evPrev.filter(e=>e.ty==="bat").slice(-1).concat(ev.filter(e=>e.ty==="bat"));let s="";
+    if(bt.length>1){const H=44,Y=v=>4+H-(v/100)*H;
+      const ch=intervals(bt,e=>e.c>0,e=>e.c===0,t0,t1);
+      for(const [a,b] of ch){const l0=(bt.filter(e=>e.t<=a).pop()||bt[0]).l,l1=(bt.filter(e=>e.t<=b).pop()||bt[bt.length-1]).l;
+        s+=`<g class="odi" data-i="${info(`<b>⚡ Ładowanie</b> ${fmtT(a)}–${fmtT(b)} · ${fmtDur((b-a)/1000)} · ${l0}% → ${l1}%`)}"><rect x="${X(a).toFixed(1)}" y="2" width="${Math.max(3,X(b)-X(a)).toFixed(1)}" height="${H+4}" fill="#40c057" opacity=".18" rx="3"/><text x="${(X(a)+2).toFixed(1)}" y="14" class="ods" style="font-size:11px">⚡</text></g>`;}
+      const pts=[];let last=null;for(const e of bt){const t=Math.max(t0,Math.min(t1,e.t));if(last!=null)pts.push([X(t),Y(last)]);pts.push([X(t),Y(e.l)]);last=e.l;}
+      const tEnd=Math.min(t1,Date.now());if(last!=null&&tEnd>t0)pts.push([X(tEnd),Y(last)]);
+      const pl=pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+      s+=`<polyline points="${pl}" fill="none" stroke="#fab005" stroke-width="2.2" class="odline"/>`;
+      s+=`<text x="${W-4}" y="${Y(100)+10}" text-anchor="end" class="odax">100%</text><text x="${W-4}" y="${Y(0)}" text-anchor="end" class="odax">0%</text>`;
+      const mn=Math.min(...bt.filter(e=>e.t>=t0).map(e=>e.l)),cur=bt[bt.length-1].l;
+      LN("bat",52,s,`${cur}%${isFinite(mn)?" · min "+mn+"%":""}`);}else LN("bat",52,null);}
+  /* sen */
+  {const sl=sleepEst(evPrev.concat(ev),segs,t0,t1);
+    LN("sen",26,sl.length?sl.map(x=>bar(x.ca,x.cb,4,18,"#364fc7",info(`<b>🌙 Sen (szacunek)</b> ${dateKey(x.a)!==k?"(od poprzedniego dnia) ":""}${fmtT(x.a)}–${fmtT(x.b)} · ${fmtDur((x.b-x.a)/1000)}<br><span class="note">Na podstawie wyłączonego ekranu, braku użycia aplikacji i braku ruchu. To szacunek, nie pomiar.</span>`),"🌙 sen","odg")).join(""):(has?"":null),
+      sl.length?fmtDur(sl.reduce((s,x)=>s+x.b-x.a,0)/1000):"");}
+  /* szarpnięcia (akcelerometr) */
+  {const ac=ev.filter(e=>e.ty==="acc");LN("szarp",30,ac.length?ac.map(a=>{const hh=Math.min(24,4+a.pk*2.2);const col=a.pk>=6?"#c92a2a":a.pk>=4.5?"#e8590c":"#e0a800";
+      return `<g class="odi odb" data-i="${info(`<b>💥 Szarpnięcie</b> ${fmtTs(a.t)} · ${nf1.format(a.pk)} m/s² (${nf2.format(a.pk/9.81)} g) przez ${nf1.format(a.ms/1000)} s<br><span class="note">Akcelerometr telefonu w czasie jazdy. Telefon luzem w aucie lub w kieszeni zawyża wynik.</span>`)}"><rect x="${(X(a.t)-1.5).toFixed(1)}" y="${28-hh}" width="3" height="${hh}" fill="${col}" rx="1"/></g>`;}).join(""):null,ac.length?ac.length+"":"");}
+  /* ciśnienie */
+  {const pr=ev.filter(e=>e.ty==="prs");let s=null,ex="";
+    if(pr.length>1){const v=pr.map(e=>e.hpa),mn=Math.min(...v),mx=Math.max(...v),rg=Math.max(2,mx-mn);const Y=x=>34-((x-mn)/rg)*28;
+      s=`<polyline points="${pr.map(e=>X(e.t).toFixed(1)+","+Y(e.hpa).toFixed(1)).join(" ")}" fill="none" stroke="#15aabf" stroke-width="2" class="odline"/>`+
+        pr.filter((e,i)=>i%6===0).map(e=>`<g class="odi" data-i="${info(`<b>🧪 ${nf1.format(e.hpa)} hPa</b> o ${fmtT(e.t)} (ciśnienie na wysokości telefonu, bez przeliczenia do poziomu morza)`)}"><circle cx="${X(e.t).toFixed(1)}" cy="${Y(e.hpa).toFixed(1)}" r="5" fill="transparent"/></g>`).join("");
+      ex=`${nf1.format(mn)}–${nf1.format(mx)} hPa`;}
+    LN("prs",38,s,ex);}
+  /* pogoda */
+  let wx=null;if(odOn("temp")||odOn("opad"))wx=await weatherDay(k,cLat,cLon);if(tok!==renderTok)return;
+  if(wx&&wx.t){const tt=wx.temp,mn=Math.min(...tt),mx=Math.max(...tt),rg=Math.max(3,mx-mn);const Y=v=>36-((v-mn)/rg)*30;
+    const WI=c=>c==null?"":c>=95?"⛈️":c>=71&&c<=86?"🌨️":c>=51?"🌧️":c>=45?"🌫️":c>=3?"☁️":c>=1?"⛅":"☀️";
+    const pts=wx.t.map((t,i)=>X(t+1800e3).toFixed(1)+","+Y(tt[i]).toFixed(1)).join(" ");
+    let s=`<polyline points="${pts}" fill="none" stroke="#fa5252" stroke-width="2" class="odline"/>`;
+    wx.t.forEach((t,i)=>{if(i%3===0)s+=`<g class="odi" data-i="${info(`<b>🌡️ ${nf1.format(tt[i])} °C</b> ${fmtT(t)}–${fmtT(t+3600e3)} ${WI(wx.wc[i])}<br><span class="note">${esc(wx.src)}, Open-Meteo, punkt ${wx.lat.toFixed(2)}, ${wx.lon.toFixed(2)}</span>`)}"><text x="${X(t+1800e3).toFixed(1)}" y="${Math.max(10,Y(tt[i])-4).toFixed(1)}" text-anchor="middle" class="odwx">${WI(wx.wc[i])}</text></g>`;});
+    LN("temp",42,s,`${nf1.format(mn)}…${nf1.format(mx)} °C`);
+    const pm=Math.max(1,...wx.pr);const tot=wx.pr.reduce((a,b)=>a+b,0);
+    LN("opad",30,wx.pr.map((v,i)=>v>0?`<g class="odi odb" data-i="${info(`<b>🌧️ ${nf1.format(v)} mm</b> w godz. ${fmtT(wx.t[i])}–${fmtT(wx.t[i]+3600e3)}<br><span class="note">${esc(wx.src)}, Open-Meteo</span>`)}"><rect x="${(X(wx.t[i])+1).toFixed(1)}" y="${26-Math.max(2,22*v/pm)}" width="${Math.max(2,X(wx.t[i]+3600e3)-X(wx.t[i])-2).toFixed(1)}" height="${Math.max(2,22*v/pm)}" fill="#339af0" rx="2"/></g>`:"").join("")||`<text x="6" y="18" class="odax">bez opadów</text>`,tot>0?nf1.format(tot)+" mm":"0 mm");}
+  else{LN("temp",22,null);LN("opad",22,null);}
+  /* siatka godzin + „teraz” */
+  const tot=lanes.reduce((s,l)=>s+l.h+(l.extra&&l.extra.startsWith("<")?0:0),0)+22;
+  let grid="";for(let h=0;h<=24;h++){const x=X(t0+h*3600e3);const step=W/24<28?3:W/24<55?2:1;
+    grid+=`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${tot}" class="odgl${h%6===0?" odg6":""}"/>`;if(h%step===0&&h<24)grid+=`<text x="${(x+2).toFixed(1)}" y="${tot-6}" class="odax">${h}:00</text>`;}
+  const now=Date.now();const nowSvg=now>=t0&&now<t1?`<g class="odnow"><line x1="${X(now).toFixed(1)}" y1="0" x2="${X(now).toFixed(1)}" y2="${tot-16}"/><circle cx="${X(now).toFixed(1)}" cy="${tot-16}" r="4"/></g>`:"";
+  let yy=0,body="",labels="";
+  for(const l of lanes){const empty=l.svg==null;
+    body+=`<g transform="translate(0,${yy})" class="odlane"><rect x="0" y="0" width="${W}" height="${l.h}" class="odbg"/>${empty?`<text x="8" y="${l.h/2+4}" class="odax">${has||!["akt","kroki","ekran","apki","foto","alarm","bat","sen","szarp","prs"].includes(l.id)?"brak danych":"brak danych z aplikacji Oś czasu-EIV"}</text>`:l.svg}</g>`;
+    const d=ODL.find(x=>x.id===l.id);labels+=`<div class="odlab" style="height:${l.h}px"><span>${d.ic}</span><span class="odln">${d.n}${l.extra&&!l.extra.startsWith("<")?`<br><b>${l.extra}</b>`:""}</span></div>`;yy+=l.h;}
+  const extras=lanes.filter(l=>l.extra&&l.extra.startsWith("<")).map(l=>l.extra).join("");
+  box.innerHTML=`<div class="row" style="margin-bottom:6px"><b class="grow">⏱ Oś dnia</b>
+      <span class="odzm">${[1,2,4,8].map(z=>`<button class="sm${z===ODZ?" pri":""}" data-z="${z}">${z}×</button>`).join("")}</span>
+      <button class="sm" id="odCfg">Pasy</button></div>
+    <div id="odPick" class="odpick" style="display:none">${ODL.map(l=>`<label><input type="checkbox" data-l="${l.id}" ${odOn(l.id)?"checked":""}> ${l.ic} ${l.n}</label>`).join("")}</div>
+    <div class="odwrap"><div class="odlabs">${labels}<div style="height:22px"></div></div>
+      <div class="odsc" id="odSc"><svg width="${W}" height="${tot}" class="odsvg">${grid}<g>${body}</g>${nowSvg}</svg></div></div>
+    <div id="odInfo" class="odinfo note">Dotknij elementu na osi, aby zobaczyć szczegóły.</div>${extras}
+    ${!has?`<p class="note" style="margin:6px 0 0">Pasy z telefonu (aktywność, kroki, ekran, aplikacje, zdjęcia, alarmy, bateria, sen, ciśnienie) wypełnią się, gdy aplikacja <b>Oś czasu-EIV</b> wyśle dane z tego dnia.</p>`:""}`;
+  box.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{ODZ=+b.dataset.z;try{localStorage.setItem("osczasu-odz",ODZ);}catch(e){}renderOD(k,A,renderTok);});
+  $("odCfg").onclick=()=>{const p=$("odPick");p.style.display=p.style.display==="none"?"flex":"none";};
+  box.querySelectorAll("[data-l]").forEach(c=>c.onchange=()=>{ODS[c.dataset.l]=c.checked;odSave();renderOD(k,A,renderTok).then(()=>{const p=$("odPick");if(p)p.style.display="flex";});});
+  const sc=$("odSc");if(ODZ>1&&now>=t0&&now<t1)sc.scrollLeft=Math.max(0,X(now)-sc.clientWidth/2);
+  sc.querySelectorAll(".odi").forEach(g=>g.addEventListener("click",async ev=>{ev.stopPropagation();sc.querySelectorAll(".odsel").forEach(x=>x.classList.remove("odsel"));g.classList.add("odsel");
+    const I=$("odInfo");I.classList.remove("note");I.innerHTML=INFO[+g.dataset.i];
+    const ph=I.querySelector("[data-ph]");if(ph){try{const u=await photoUrl(ph.dataset.ph);ph.innerHTML=u?`<img src="${u}" alt="zdjęcie" class="odimg">`:"miniatura jeszcze nie wysłana z telefonu";}catch(e){ph.textContent="nie udało się wczytać miniatury";}}
+    const fl=I.querySelector("[data-fly]");if(fl)fl.onclick=e=>{e.preventDefault();const [la,lo]=fl.dataset.fly.split(",").map(Number);if(MAP){MAP.setView([la,lo],16);$("mapCard").scrollIntoView({behavior:"smooth"});
+      L_photo(la,lo);}};}));
+}
+function L_photo(la,lo){if(!window.L||!MAP)return;L.marker([la,lo],{icon:L.divIcon({className:"",html:`<div class="alm" style="border-color:#1971c2">📷</div>`,iconSize:[22,22],iconAnchor:[11,11]})}).addTo(MAP);}
+
+/* przycisk „Połącz aplikację Oś czasu-EIV” w oknie ustawień Dysku */
+function eivLinkHTML(){if(!proxyOk())return `<p class="note">Aby połączyć aplikację Oś czasu-EIV, najpierw ustaw samoczynne pobieranie z Dysku (link z programem Dysku).</p>`;
+  const q=`u=${encodeURIComponent(D.proxy)}&k=${encodeURIComponent(D.pkey)}`;
+  return `<div class="card" style="padding:8px;margin:8px 0"><b>📲 Aplikacja Oś czasu-EIV (Android)</b>
+    <p class="note">1. Pobierz i zainstaluj: <a href="https://github.com/sp4eiv-spec/os-czasu/releases/latest/download/os-czasu-eiv.apk">os-czasu-eiv.apk</a><br>2. Na tym telefonie dotknij przycisku poniżej – aplikacja dostanie adres i klucz Twojego Dysku.</p>
+    <a class="btn pri" href="intent://konfig?${q}#Intent;scheme=osczasu;package=pl.sp4eiv.osczasu;end">Połącz aplikację Oś czasu-EIV</a></div>`;}
+
 </script>
 </body></html>
