@@ -183,12 +183,30 @@ a.btn{display:inline-block;text-decoration:none;color:inherit}a.btn.pri{color:#f
 /* tryb zwarty osi dnia */
 .odlabs{flex:0 0 66px!important}.odlab{font-size:9.5px!important;gap:3px!important;padding:0 3px!important}.odlab>span:first-child{font-size:11px!important}
 .odlab b{font-size:9.5px}.ods{font-size:8.5px!important}.odwx{font-size:9.5px!important}.odt{font-size:9px!important}
-.lfSvg{max-height:170px!important}
+
 .lfT{padding:3px 1px 2px!important}.lfTi{font-size:13px!important}.lfTv{font-size:11.5px!important}.lfTn{font-size:8.5px!important}
 .lfTiles{gap:2px!important;margin:4px 0 2px!important}
 .lfPlay{width:34px!important;height:34px!important;font-size:13px!important;right:8px!important;bottom:8px!important}
 #odCard .row .sm{padding:4px 8px}
 .odln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+.lfSvg{aspect-ratio:auto!important;max-height:none!important}
+.av .avL,.av .avA{transform-box:fill-box;transform-origin:50% 0}
+.avWalk .avLF,.avWalk .avAB{animation:avSw .9s ease-in-out infinite alternate}.avWalk .avLB,.avWalk .avAF{animation:avSw .9s ease-in-out infinite alternate-reverse}
+.avRun .avLF,.avRun .avAB{animation:avSw2 .42s ease-in-out infinite alternate}.avRun .avLB,.avRun .avAF{animation:avSw2 .42s ease-in-out infinite alternate-reverse}
+.avWalk,.avRun{animation:lfBob .45s ease-in-out infinite alternate}.avStand{animation:lfBr 3s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.av .avLB,.av .avAB{filter:brightness(.78)}
+.avBl{fill:#228be6;animation:avBlink .5s steps(2) infinite}
+@keyframes avSw{from{transform:rotate(-26deg)}to{transform:rotate(26deg)}}
+@keyframes avSw2{from{transform:rotate(-45deg)}to{transform:rotate(45deg)}}
+@keyframes avBlink{0%{fill:#228be6}50%{fill:#e03131}}
+.odsc{touch-action:pan-y;cursor:grab}.odnight{fill:rgba(40,50,110,.13)}.odgm{stroke:rgba(127,127,127,.1)}.odaxm{font-size:8px;opacity:.75}
+.odNoAnim .odi,.odNoAnim .odb,.odNoAnim .odp,.odNoAnim .odline{animation:none!important;stroke-dashoffset:0!important}
+.odzm{align-items:center}.odzl{font-size:11px;min-width:44px;text-align:center;color:var(--mut)}
+.wkM{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.wkM .sm{padding:3px 8px;font-size:12px}
+.wkSvg{width:100%;height:auto;display:block}.wkB{cursor:pointer;transform-box:fill-box;transform-origin:50% 100%;animation:odUp .6s cubic-bezier(.2,.8,.2,1) both}
+.wkV{font:600 9px system-ui;fill:var(--fg)}.wkD{font:10px system-ui;fill:var(--mut)}.wkDs{fill:var(--acc);font-weight:700}.wkAvg{stroke:#fa5252;stroke-dasharray:4 3;stroke-width:1.2}
+.av0 .lfFig{stroke:none}.av0 .lfBlanket{fill:#748ffc}
 </style>
 </head>
 <body>
@@ -416,7 +434,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 00:20";
+const APPVER="5.12.2026 01:00";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -848,7 +866,7 @@ async function show(k,keepView){
       <input id="pRng" type="range" min="0" max="1000" value="0"><span id="pInfo" class="note"></span></div>
     <div class="chHdr"><b>Prędkość${P.some(p=>p.hr!=null)?" i tętno":""}</b></div><div id="chart"></div>
     <div class="legend" id="legend"></div></div>`;
-  if(!PERIOD)h+=`<div class="card" id="odCard"><p class="note">⏱ Oś dnia – wczytywanie…</p></div>`;
+  if(!PERIOD)h+=`<div class="card" id="odCard"><p class="note">⏱ Oś dnia – wczytywanie…</p></div><div class="card" id="wkCard"><p class="note">📅 Tydzień – liczenie…</p></div>`;
   h+=`<div class="card"><div class="row" style="margin-bottom:4px"><b class="grow">Oś czasu</b>
       <button class="sm" id="eRap">Raport</button>${PERIOD?"":`<button class="sm" id="eCsv">CSV</button><button class="sm" id="eGpx">GPX</button>${driveReady()?'<button class="sm" id="eDrv">Na Dysk</button>':""}<button class="sm" id="eDel">Usuń dzień</button>`}</div><ul class="tl" id="tl"></ul></div>`;
   h+=callsCard(A);
@@ -859,7 +877,7 @@ async function show(k,keepView){
   $("cCalls").onchange=e=>{SHOWCALLS=e.target.checked;try{localStorage.setItem("osczasu-calls",SHOWCALLS?"1":"0");}catch(x){}show(cur,true);};
   if(PERIOD)bindPeriodBanner();
   initMap();if(mv&&MAP){MAP.setView(mv.c,mv.z);_kb=true;}drawTrack();drawChart(!!mv);buildTimeline(d);setupPlay();bindCalls();if(mv)window.scrollTo(0,sy);
-  if(!PERIOD){fillTileLast(k,tok,dw);renderOD(k,A,tok).catch(e=>{const c=$("odCard");if(c)c.innerHTML=`<p class="note">Oś dnia: błąd – ${esc(e.message)}</p>`;});drawAlarms(k,tok).catch(()=>{});}
+  if(!PERIOD){fillTileLast(k,tok,dw);renderOD(k,A,tok).catch(e=>{const c=$("odCard");if(c)c.innerHTML=`<p class="note">Oś dnia: błąd – ${esc(e.message)}</p>`;}).then(()=>renderWeek(k,tok)).catch(e=>{const c=$("wkCard");if(c)c.innerHTML=`<p class="note">Tydzień: błąd – ${esc(e.message)}</p>`;});drawAlarms(k,tok).catch(()=>{});}
   $("eRap").onclick=()=>dayReport(k);if($("eCsv"))$("eCsv").onclick=()=>exportCSV(k,false);if($("eGpx"))$("eGpx").onclick=()=>exportGPX(k,false);if($("eDrv"))$("eDrv").onclick=async()=>{try{await exportCSV(k,true);await exportGPX(k,true);}catch(e){msg("Dysk: "+e.message,true);}};if($("eDel"))$("eDel").onclick=()=>askDelete(k);
 }
 function initMap(){
@@ -1818,7 +1836,7 @@ const ODL=[
   {id:"prs",ic:"🧪",n:"Ciśnienie"},{id:"temp",ic:"🌡️",n:"Temperatura"},{id:"opad",ic:"🌧️",n:"Opady"}];
 let ODS={};try{ODS=JSON.parse(localStorage.getItem("osczasu-od")||"{}");}catch(e){}
 const odOn=id=>ODS[id]!==false;const odSave=()=>{try{localStorage.setItem("osczasu-od",JSON.stringify(ODS));}catch(e){}};
-let ODZ=+(localStorage.getItem("osczasu-odz")||1)||1;
+let ODZ=Math.max(1,Math.min(96,+(localStorage.getItem("osczasu-odz")||1)||1));
 const ACTC={auto:"drive",pieszo:"walk",bieg:"run",rower:"bike"};
 const ACTI={auto:"🚗",pieszo:"🚶",bieg:"🏃",rower:"🚲",bezruch:"⏸"};
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h%360;};
@@ -1840,12 +1858,12 @@ function sleepEst(evAll,segs,t0,t1){
       const mvT=mv.reduce((s,[x,y])=>s+Math.max(0,Math.min(b,y)-Math.max(a,x)),0);return mvT<15*60e3;})
     .map(([a,b])=>({a,b,ca:Math.max(a,t0),cb:Math.min(b,t1)})).filter(x=>x.cb>x.ca);}
 
-async function renderOD(k,A,tok){const box=$("odCard");if(!box)return;
+async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly;const box=$("odCard");if(!box)return;
   const [y,m,d]=k.split("-").map(Number);const t0=new Date(y,m-1,d).getTime(),t1=new Date(y,m-1,d+1).getTime();
   const ev=await phDay(k);const evPrev=await phDay(dayShift(k,-1));if(tok!==renderTok)return;
   const P=A.P||[],segs=A.segs||[];
   let cLat=54.168,cLon=21.137;if(P.length){cLat=P.reduce((s,p)=>s+p.lat,0)/P.length;cLon=P.reduce((s,p)=>s+p.lon,0)/P.length;}
-  const W=Math.max(320,(box.clientWidth-96)*ODZ);const X=t=>((t-t0)/(t1-t0))*W;
+  const W=Math.max(300,(box.clientWidth-80)*ODZ);const X=t=>((t-t0)/(t1-t0))*W;
   const INFO=[];const info=(html)=>{INFO.push(html);return INFO.length-1;};
   const lanes=[];const has=ev.length>0;const SL=sleepEst(evPrev.concat(ev),segs,t0,t1);
   const bar=(a,b,yy,h,col,i,txt,cls)=>{const x=X(a),w=Math.max(2,X(b)-x);return `<g class="odi ${cls||""}" data-i="${i}"><rect x="${x.toFixed(1)}" y="${yy}" width="${w.toFixed(1)}" height="${h}" rx="4" fill="${col}"/>${txt&&w>34?`<text x="${(x+4).toFixed(1)}" y="${yy+h/2+4}" class="odt">${esc(txt).slice(0,Math.floor(w/6.5))}</text>`:""}</g>`;};
@@ -1872,13 +1890,21 @@ async function renderOD(k,A,tok){const box=$("odCard");if(!box)return;
     LN("ekran",14,iv.length?iv.map(([a,b])=>bar(a,b,2,10,"#845ef7",info(`<b>📱 Ekran włączony</b> ${fmtT(a)}–${fmtT(b)} · ${fmtDur((b-a)/1000)}`))).join(""):null,tot?fmtDur(tot/1000):"");}
   /* aplikacje */
   {const ap=ev.filter(e=>e.ty==="app");const sum={};
-    const s=ap.map(e=>{const a=Math.max(e.t,t0),b=Math.min(e.e||e.t,t1);sum[e.n||e.p]=(sum[e.n||e.p]||0)+(b-a);
+    for(const e of ap){const a=Math.max(e.t,t0),b=Math.min(e.e||e.t,t1);sum[e.n||e.p]=(sum[e.n||e.p]||0)+(b-a);}
+    let s="";
+    if(ODZ<3){const gs=[];for(const e of ap){const g=gs[gs.length-1];if(g&&e.t-g.b<3*60e3){g.b=Math.max(g.b,e.e);g.l.push(e);}else gs.push({a:e.t,b:e.e,l:[e]});}
+      s=gs.map(g=>{const m={};for(const e of g.l)m[e.n||e.p]=(m[e.n||e.p]||0)+(e.e-e.t);const L=Object.entries(m).sort((x,y)=>y[1]-x[1]);
+        return bar(Math.max(g.a,t0),Math.min(g.b,t1),2,12,L.length>1?"#d6336c":`hsl(${hue(g.l[0].p)},62%,52%)`,info(`<b>📱 Używanie telefonu ${fmtT(g.a)}–${fmtT(g.b)}</b> · ${fmtDur((g.b-g.a)/1000)}<br>${L.map(([n,v])=>`🧩 ${esc(n)} ${fmtDur(v/1000)}`).join("<br>")}<br><span class="note">Przybliż, aby zobaczyć każdą aplikację osobno.</span>`),L.length>1?L.length+" apl.":L[0][0],"odg");}).join("");}
+    else s=ap.map(e=>{const a=Math.max(e.t,t0),b=Math.min(e.e||e.t,t1);
       return bar(a,b,2,12,`hsl(${hue(e.p)},62%,52%)`,info(`<b>🧩 ${esc(e.n||e.p)}</b><br>${fmtTs(e.t)}–${fmtTs(e.e)} · ${fmtDur(((e.e||e.t)-e.t)/1000)}`),e.n||e.p,"odg");}).join("");
     const top=Object.entries(sum).sort((a,b)=>b[1]-a[1]).slice(0,8);
     LN("apki",16,ap.length?s:null,"",top.length?`<div class="odtop">${top.map(([n,v])=>`<span class="odchip" style="border-color:hsl(${hue((ap.find(e=>(e.n||e.p)===n)||{}).p)},62%,52%)">${esc(n)} <b>${fmtDur(v/1000)}</b></span>`).join("")}</div>`:"");}
   /* rozmowy */
   {const cs=(typeof CALLS!=="undefined"?CALLS:[]).filter(c=>c.t>=t0&&c.t<t1);
-    LN("tel",18,cs.length?cs.map(c=>c.d>60?bar(c.t,c.t+c.d*1000,3,12,CALLC[c.ty]||"#868e96",info(`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)} · ${fmtDur(c.d)}`),"☎"):sym(c.t,15,"☎",info(`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)}${c.d>0?" · "+fmtDur(c.d):""}`),"odp")).join(""):null);}
+    const one=c=>`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)}${c.d>0?" · "+fmtDur(c.d):""}`;
+    const gs=[];for(const c of cs){const x=X(c.t),x2=X(c.t+Math.max(0,c.d)*1000);const g=gs[gs.length-1];if(g&&x-g.x1<16){g.l.push(c);g.x1=Math.max(g.x1,x2);}else gs.push({x0:x,x1:Math.max(x,x2),l:[c]});}
+    LN("tel",18,cs.length?gs.map(g=>{if(g.l.length===1){const c=g.l[0];return c.d>60&&X(c.t+c.d*1000)-X(c.t)>14?bar(c.t,c.t+c.d*1000,3,12,CALLC[c.ty]||"#868e96",info(one(c)),"☎"):sym(c.t,15,"☎",info(one(c)),"odp");}
+      const cx=((g.x0+g.x1)/2).toFixed(1);return `<g class="odi odp" data-i="${info(`<b>☎ ${g.l.length} rozmów ${fmtT(g.l[0].t)}–${fmtT(g.l[g.l.length-1].t)}</b><br>${g.l.map(one).join("<br>")}`)}"><rect x="${(+cx-12).toFixed(1)}" y="2" width="24" height="14" rx="7" class="odc"/><text x="${cx}" y="12.5" text-anchor="middle" class="ods">☎${g.l.length}</text></g>`;}).join(""):null,cs.length?cs.length+"":"");}
   /* zdjęcia */
   {const fs=ev.filter(e=>e.ty==="foto");LN("foto",18,fs.length?fs.map(f=>sym(f.t,15,"📷",info(`<b>📷 Zdjęcie</b> ${fmtTs(f.t)}${f.lat?` · <a href="#" data-fly="${f.lat},${f.lon}">pokaż na mapie</a>`:""}<div class="odph" data-ph="${esc(f.f)}">wczytywanie miniatury…</div>`),"odp")).join(""):null,fs.length?fs.length+"":"");}
   /* alarmy */
@@ -1923,27 +1949,39 @@ async function renderOD(k,A,tok){const box=$("odCard");if(!box)return;
   else{LN("temp",22,null);LN("opad",22,null);}
   /* siatka godzin + „teraz” */
   const tot=lanes.reduce((s,l)=>s+l.h,0)+16;
-  let grid="";for(let h=0;h<=24;h++){const x=X(t0+h*3600e3);const step=W/24<28?3:W/24<55?2:1;
-    grid+=`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${tot}" class="odgl${h%6===0?" odg6":""}"/>`;if(h%step===0&&h<24)grid+=`<text x="${(x+2).toFixed(1)}" y="${tot-4}" class="odax">${h}</text>`;}
+  let grid="";{const sun=sunTimes(k,cLat,cLon);if(sun){if(sun.rise>t0)grid+=`<rect x="0" y="0" width="${X(sun.rise).toFixed(1)}" height="${tot}" class="odnight"/>`;if(sun.set<t1)grid+=`<rect x="${X(sun.set).toFixed(1)}" y="0" width="${(W-X(sun.set)).toFixed(1)}" height="${tot}" class="odnight"/>`;}}
+  for(let h=0;h<=24;h++){const x=X(t0+h*3600e3);const step=W/24<22?3:W/24<40?2:1;
+    grid+=`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${tot}" class="odgl${h%6===0?" odg6":""}"/>`;if(h%step===0&&h<24)grid+=`<text x="${(x+2).toFixed(1)}" y="${tot-4}" class="odax">${h}</text>`;
+    if(W/24>=110)for(const mm of (W/24>=330?[10,20,30,40,50]:[15,30,45])){const xm=X(t0+h*3600e3+mm*60e3);if(h<24){grid+=`<line x1="${xm.toFixed(1)}" y1="0" x2="${xm.toFixed(1)}" y2="${tot-12}" class="odgl odgm"/><text x="${(xm+2).toFixed(1)}" y="${tot-4}" class="odax odaxm">${h}:${String(mm).padStart(2,"0")}</text>`;}}}
   const now=Date.now();const nowSvg=now>=t0&&now<t1?`<g class="odnow"><line x1="${X(now).toFixed(1)}" y1="0" x2="${X(now).toFixed(1)}" y2="${tot-12}"/><circle cx="${X(now).toFixed(1)}" cy="${tot-12}" r="3"/></g>`:"";
   let yy=0,body="",labels="";
   for(const l of lanes){const empty=l.svg==null;
     body+=`<g transform="translate(0,${yy})" class="odlane"><rect x="0" y="0" width="${W}" height="${l.h}" class="odbg"/>${l.svg}</g>`;
     const d=ODL.find(x=>x.id===l.id);labels+=`<div class="odlab" style="height:${l.h}px" title="${d.n}"><span>${d.ic}</span><span class="odln">${l.extra&&!l.extra.startsWith("<")?`<b>${String(l.extra).replace(/ \d+ s$/,"")}</b>`:d.n}</span></div>`;yy+=l.h;}
   const extras=lanes.filter(l=>l.extra&&l.extra.startsWith("<")).map(l=>l.extra).join("");
+  const svgHTML=`<svg width="${W}" height="${tot}" class="odsvg">${grid}<g>${body}</g>${nowSvg}<line id="odPhL" x1="0" y1="0" x2="0" y2="${tot-12}" class="odph" style="display:none"/></svg>`;
+  const labHTML=`${labels}<div style="height:16px"></div>`;
+  const bindLanes=sc=>sc.querySelectorAll(".odi").forEach(g=>g.addEventListener("click",async ev=>{ev.stopPropagation();if(sc.__noclick&&Date.now()-sc.__noclick<350)return;sc.querySelectorAll(".odsel").forEach(x=>x.classList.remove("odsel"));g.classList.add("odsel");
+    const I=$("odInfo");I.classList.remove("note");I.innerHTML=INFO[+g.dataset.i];
+    {const r=sc.querySelector("svg").getBoundingClientRect();const x=ev.clientX-r.left;lifeSet(t0+(x/W)*(t1-t0),false,true);}
+    const ph=I.querySelector("[data-ph]");if(ph){try{const u=await photoUrl(ph.dataset.ph);ph.innerHTML=u?`<img src="${u}" alt="zdjęcie" class="odimg">`:"miniatura jeszcze nie wysłana z telefonu";}catch(e){ph.textContent="nie udało się wczytać miniatury";}}
+    const fl=I.querySelector("[data-fly]");if(fl)fl.onclick=e=>{e.preventDefault();const [la,lo]=fl.dataset.fly.split(",").map(Number);if(MAP){MAP.setView([la,lo],16);$("mapCard").scrollIntoView({behavior:"smooth"});L_photo(la,lo);}};}));
+  if(lanesOnly){const sc=$("odSc");if(!sc)return null;box.querySelector(".odlabs").innerHTML=labHTML;sc.classList.add("odNoAnim");sc.innerHTML=svgHTML;bindLanes(sc);
+    if(LIFE){LIFE.W=W;lifeSet(LIFE.tp,false,true);}odZoomBtns();return {X,W};}
+  ODCTX={k,A,t0,t1};
   box.innerHTML=lifeHTML()+`<div class="row" style="margin:10px 0 6px"><b class="grow">⏱ Pasy</b>
-      <span class="odzm">${[1,2,4,8].map(z=>`<button class="sm${z===ODZ?" pri":""}" data-z="${z}">${z}×</button>`).join("")}</span>
+      <span class="odzm"><button class="sm" data-zz="0.5" title="Oddal">−</button><span class="odzl" id="odZl"></span><button class="sm" data-zz="2" title="Przybliż">+</button></span>
       <button class="sm" id="odCfg">Pasy</button><button class="sm" id="odSync" title="Pobierz nowe dane teraz">⟳</button></div>
     <div id="odPick" class="odpick" style="display:none">${ODL.map(l=>`<label><input type="checkbox" data-l="${l.id}" ${odOn(l.id)?"checked":""}> ${l.ic} ${l.n}</label>`).join("")}</div>
-    <div class="odwrap"><div class="odlabs">${labels}<div style="height:16px"></div></div>
-      <div class="odsc" id="odSc"><svg width="${W}" height="${tot}" class="odsvg">${grid}<g>${body}</g>${nowSvg}<line id="odPhL" x1="0" y1="0" x2="0" y2="${tot-12}" class="odph" style="display:none"/></svg></div></div>
+    <div class="odwrap"><div class="odlabs">${labHTML}</div>
+      <div class="odsc" id="odSc">${svgHTML}</div></div>
     ${MISS.length?`<p class="note" style="margin:4px 0 0;font-size:11px">Bez danych tego dnia: ${MISS.map(id=>{const d=ODL.find(x=>x.id===id);return d.ic+" "+d.n;}).join(", ")}</p>`:""}<div id="odInfo" class="odinfo note">Dotknij kafelka, dymka, postaci lub paska, aby zobaczyć szczegóły.</div>${extras}
     ${!has?`<p class="note" style="margin:6px 0 0">Pasy z telefonu (aktywność, kroki, ekran, aplikacje, zdjęcia, alarmy, bateria, sen, ciśnienie) wypełnią się, gdy aplikacja <b>Oś czasu-EIV</b> wyśle dane z tego dnia.</p>`:""}`;
-  box.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{ODZ=+b.dataset.z;try{localStorage.setItem("osczasu-odz",ODZ);}catch(e){}renderOD(k,A,renderTok);});
+  box.querySelectorAll("[data-zz]").forEach(b=>b.onclick=()=>{const z=+b.dataset.zz;odZoomTo(z<1?Math.max(1,ODZ/2):ODZ*2,LIFE?LIFE.tp:null);});odZoomBtns();
   $("odSync").onclick=()=>{if(typeof driveSync==="function"&&(driveReady()||proxyOk()))driveSync(true);};
   $("odCfg").onclick=()=>{const p=$("odPick");p.style.display=p.style.display==="none"?"flex":"none";};
   box.querySelectorAll("[data-l]").forEach(c=>c.onchange=()=>{ODS[c.dataset.l]=c.checked;odSave();renderOD(k,A,renderTok).then(()=>{const p=$("odPick");if(p)p.style.display="flex";});});
-  const sc=$("odSc");if(ODZ>1&&now>=t0&&now<t1)sc.scrollLeft=Math.max(0,X(now)-sc.clientWidth/2);
+  const sc=$("odSc");if(ODZ>1&&now>=t0&&now<t1){ODPROG=true;sc.scrollLeft=Math.max(0,X(now)-sc.clientWidth/2);setTimeout(()=>ODPROG=false,60);}odGest(sc);
   {const isToday=now>=t0&&now<t1;const tEnd=isToday?now:t1-60e3;
     const actK={auto:"drive",pieszo:"walk",bieg:"run",rower:"bike"};const act=[];
     for(const a of ["auto","pieszo","bieg","rower"])for(const [p,q] of intervals(ev.filter(e=>e.ty==="act"&&e.a===a),e=>e.e===1,e=>e.e===0,t0,t1))act.push({a:p,b:q,k:actK[a]});
@@ -1981,14 +2019,9 @@ async function renderOD(k,A,tok){const box=$("odCard");if(!box)return;
       {i:"🌧️",n:"opad mm",k:"opad",v:wt?nf1.format(wt.pr.reduce((a,b)=>a+b,0)):"—",c:"#339af0"},
       {i:"🧪",n:"hPa",k:"prs",v:(()=>{const p=ev.filter(e=>e.ty==="prs");return p.length?nf0.format(p[p.length-1].hpa):"—";})(),c:"#15aabf"}];
     const prevD=LIFE&&LIFE.k===k?LIFE.tp:null;if(LIFE&&LIFE.mk&&MAP)try{MAP.removeLayer(LIFE.mk);}catch(e){}lifeStop();
-    lifeInit({ev,cs,k,t0,t1,tEnd,tp:prevD!=null?prevD:(isToday?now:Math.min(tEnd,t0+12*36e5)),span:3*36e5,segs,P,sleep:SL,act,scr,wx,bub,tiles,lat:cLat,lon:cLon,W,
+    lifeInit({ev,cs,k,t0,t1,tEnd,tp:prevD!=null?prevD:(isToday?now:Math.min(tEnd,t0+12*36e5)),span:Math.max(10*60e3,Math.min(6*36e5,24*36e5/ODZ/4)),segs,P,sleep:SL,act,scr,wx,bub,tiles,lat:cLat,lon:cLon,W,
       bat:evPrev.filter(e=>e.ty==="bat").slice(-1).concat(bt),stp:evPrev.filter(e=>e.ty==="stp").slice(-1).concat(st)});}
-  sc.querySelectorAll(".odi").forEach(g=>g.addEventListener("click",async ev=>{ev.stopPropagation();sc.querySelectorAll(".odsel").forEach(x=>x.classList.remove("odsel"));g.classList.add("odsel");
-    const I=$("odInfo");I.classList.remove("note");I.innerHTML=INFO[+g.dataset.i];
-    {const r=sc.querySelector("svg").getBoundingClientRect();const x=ev.clientX-r.left;lifeSet(t0+(x/W)*(t1-t0));}
-    const ph=I.querySelector("[data-ph]");if(ph){try{const u=await photoUrl(ph.dataset.ph);ph.innerHTML=u?`<img src="${u}" alt="zdjęcie" class="odimg">`:"miniatura jeszcze nie wysłana z telefonu";}catch(e){ph.textContent="nie udało się wczytać miniatury";}}
-    const fl=I.querySelector("[data-fly]");if(fl)fl.onclick=e=>{e.preventDefault();const [la,lo]=fl.dataset.fly.split(",").map(Number);if(MAP){MAP.setView([la,lo],16);$("mapCard").scrollIntoView({behavior:"smooth"});
-      L_photo(la,lo);}};}));
+  bindLanes(sc);
 }
 function L_photo(la,lo){if(!window.L||!MAP)return;L.marker([la,lo],{icon:L.divIcon({className:"",html:`<div class="alm" style="border-color:#1971c2">📷</div>`,iconSize:[22,22],iconAnchor:[11,11]})}).addTo(MAP);}
 
@@ -2005,6 +2038,32 @@ function eivLinkHTML(){if(!proxyOk())return `<p class="note">Aby połączyć apl
   return `<div class="card" style="padding:8px;margin:8px 0"><b>📲 Aplikacja Oś czasu-EIV (Android)</b>
     <p class="note">1. Pobierz i zainstaluj: <a href="https://github.com/sp4eiv-spec/os-czasu/releases/latest/download/os-czasu-eiv.apk">os-czasu-eiv.apk</a><br>2. Na tym telefonie dotknij przycisku poniżej – aplikacja dostanie adres i klucz Twojego Dysku.</p>
     <a class="btn pri" href="intent://konfig?${q}#Intent;scheme=osczasu;package=pl.sp4eiv.osczasu;end">Połącz aplikację Oś czasu-EIV</a></div>`;}
+
+/* ---------- powiększanie i przesuwanie pasów (dwa palce, kółko myszy z Ctrl, przyciski − +) ---------- */
+let ODCTX=null,ODBUSY=false,ODPEND=null,ODPROG=false,odzT=null;
+function odZoomBtns(){const z=$("odZl");if(z){const span=24*60/ODZ;z.textContent=span>=120?Math.round(span/60)+" h":Math.round(span)+" min";}}
+function odZoomTo(z,tA,ax){z=Math.max(1,Math.min(96,z));if(Math.abs(z-ODZ)<0.005)return;ODZ=z;
+  if(LIFE){LIFE.span=Math.max(10*60e3,Math.min(6*36e5,24*36e5/ODZ/4));}
+  ODPEND={tA,ax};if(!ODBUSY)odRerender();}
+async function odRerender(){if(!ODCTX)return;ODBUSY=true;
+  try{while(ODPEND){const p=ODPEND;ODPEND=null;const r=await renderOD(ODCTX.k,ODCTX.A,renderTok,{lanesOnly:true});
+    const sc=$("odSc");if(r&&sc){const ax=p.ax!=null?p.ax:sc.clientWidth/2;const tA=p.tA!=null?p.tA:(LIFE?LIFE.tp:ODCTX.t0);ODPROG=true;sc.scrollLeft=Math.max(0,r.X(tA)-ax);setTimeout(()=>ODPROG=false,60);}
+    await new Promise(r=>requestAnimationFrame(r));}}
+  finally{ODBUSY=false;}
+  clearTimeout(odzT);odzT=setTimeout(()=>{try{localStorage.setItem("osczasu-odz",String(ODZ));}catch(e){}},600);}
+function odTimeAt(sc,px){return ODCTX.t0+(sc.scrollLeft+px)/sc.scrollWidth*(ODCTX.t1-ODCTX.t0);}
+function odGest(sc){const pts=new Map();let pinch=null,pan=null;
+  sc.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.button!==0)return;pts.set(e.pointerId,e.clientX);
+    if(pts.size===2){const [a,b]=[...pts.values()];const r=sc.getBoundingClientRect();const mid=(a+b)/2-r.left;pinch={d:Math.abs(a-b)||1,z:ODZ,mid,tA:odTimeAt(sc,mid)};pan=null;}
+    else pan={x:e.clientX,s:sc.scrollLeft,moved:false};});
+  sc.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e.clientX);
+    if(pinch&&pts.size>=2){const [a,b]=[...pts.values()];odZoomTo(pinch.z*(Math.abs(a-b)||1)/pinch.d,pinch.tA,pinch.mid);return;}
+    if(pan){const dx=e.clientX-pan.x;if(Math.abs(dx)>5)pan.moved=true;if(pan.moved)sc.scrollLeft=pan.s-dx;}});
+  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(pts.size===0){if(pan&&pan.moved)sc.__noclick=Date.now();pan=null;}};
+  sc.addEventListener("pointerup",up);sc.addEventListener("pointercancel",up);
+  sc.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();const r=sc.getBoundingClientRect();const mid=e.clientX-r.left;odZoomTo(ODZ*(e.deltaY<0?1.25:0.8),odTimeAt(sc,mid),mid);}},{passive:false});
+  sc.addEventListener("scroll",()=>{if(ODPROG||!LIFE||!ODCTX||ODZ<1.05)return;lifeSet(odTimeAt(sc,sc.clientWidth/2),false,true);});}
+function odFollow(t){const sc=$("odSc");if(!sc||!ODCTX||ODZ<1.05)return;const x=(t-ODCTX.t0)/(ODCTX.t1-ODCTX.t0)*sc.scrollWidth;ODPROG=true;sc.scrollLeft=Math.max(0,x-sc.clientWidth/2);clearTimeout(odFollow.t);odFollow.t=setTimeout(()=>ODPROG=false,60);}
 
 /* ================= SCENA DNIA – animowany podgląd: niebo, pora dnia, postać, zdarzenia, odtwarzanie ================= */
 function sunTimes(day,lat,lon){/* przybliżony wzór NOAA – wschód i zachód słońca (ms) */
@@ -2038,7 +2097,7 @@ const FIG={
     <text x="-6" y="-34" class="lfZ lfZ1">z</text><text x="4" y="-46" class="lfZ lfZ2">z</text><text x="14" y="-58" class="lfZ lfZ3">Z</text></g>`};
 const STN={walk:"Pieszo",run:"Bieg",stand:"Pobyt",phone:"Pobyt · telefon w ręku",drive:"Jazda",bike:"Rower",sleep:"Sen (szacunek)"};
 let LIFE=null;
-function lifeHTML(){return `<div class="lfBox"><svg viewBox="0 0 360 200" class="lfSvg" id="lfSvg" preserveAspectRatio="xMidYMid slice">
+function lifeHTML(){return `<div class="lfBox"><svg viewBox="0 0 360 200" class="lfSvg" id="lfSvg">
   <defs><linearGradient id="lfSky" x1="0" y1="0" x2="0" y2="1"><stop id="lfS0" offset="0"/><stop id="lfS1" offset="1"/></linearGradient>
     <radialGradient id="lfSunG"><stop offset="0" stop-color="#fff7c2"/><stop offset=".55" stop-color="#ffd43b"/><stop offset="1" stop-color="#ffd43b" stop-opacity="0"/></radialGradient></defs>
   <rect width="360" height="200" fill="url(#lfSky)"/><g id="lfStars"></g><g id="lfSun"></g>
@@ -2047,7 +2106,7 @@ function lifeHTML(){return `<div class="lfBox"><svg viewBox="0 0 360 200" class=
   <rect x="0" y="160" width="360" height="40" class="lfGround"/><g id="lfRoad"></g>
   <g id="lfTicks"></g><g id="lfBub"></g>
   <g id="lfFigW" transform="translate(180,162)"></g>
-  <line x1="180" y1="92" x2="180" y2="102" class="lfPh"/>
+  <line x1="180" y1="74" x2="180" y2="82" class="lfPh"/>
   <text x="12" y="22" class="lfClock" id="lfClock"></text><text x="12" y="38" class="lfSt" id="lfSt"></text>
   <text x="348" y="22" text-anchor="end" class="lfSt" id="lfWxT"></text><text x="12" y="194" class="lfHud" id="lfHud"></text><rect id="lfFog" width="360" height="200" class="lfFog" style="display:none"/></svg>
   <button class="lfPlay" id="lfPlay" title="Odtwórz dzień">▶</button></div>
@@ -2065,11 +2124,15 @@ function lifeInit(D){LIFE=D;const svg=$("lfSvg");if(!svg)return;
   $("lfTiles").innerHTML=D.tiles.map((x,i)=>`<div class="lfT" style="background:${x.c}" data-ti="${i}"><div class="lfTi">${x.i}</div><div class="lfTv">${x.v}</div><div class="lfTn">${x.n}</div></div>`).join("");
   $("lfTiles").querySelectorAll("[data-ti]").forEach(el=>el.onclick=()=>{const x=D.tiles[+el.dataset.ti];if(x.t!=null)lifeSet(x.t,true);$("lfTiles").querySelectorAll(".lfTon").forEach(q=>q.classList.remove("lfTon"));el.classList.add("lfTon");if(x.k)showDetail(x.k,D.tp);});
   /* przeciąganie palcem */
-  let drag=null;
-  svg.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,t:D.tp,moved:false};svg.setPointerCapture(e.pointerId);lifeStop();};
-  svg.onpointermove=e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>6)drag.moved=true;if(!drag.moved)return;const w=svg.getBoundingClientRect().width;lifeSet(drag.t-(e.clientX-drag.x)/w*D.span);};
-  svg.onpointercancel=()=>{drag=null;};
-  svg.onpointerup=e=>{const d=drag;drag=null;if(!d||d.moved)return;
+  let drag=null;const pts=new Map();let pinch=null;
+  svg.onpointerdown=e=>{pts.set(e.pointerId,e.clientX);svg.setPointerCapture(e.pointerId);lifeStop();
+    if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.abs(a-b)||1,z:ODZ};drag=null;return;}
+    drag={x:e.clientX,y:e.clientY,t:D.tp,moved:false};};
+  svg.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e.clientX);
+    if(pinch&&pts.size===2){const [a,b]=[...pts.values()];odZoomTo(pinch.z*(Math.abs(a-b)||1)/pinch.d,D.tp);return;}
+    if(!drag)return;if(Math.abs(e.clientX-drag.x)>6)drag.moved=true;if(!drag.moved)return;const w=svg.getBoundingClientRect().width;lifeSet(drag.t-(e.clientX-drag.x)/w*D.span);};
+  svg.onpointercancel=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;drag=null;};
+  svg.onpointerup=e=>{pts.delete(e.pointerId);if(pinch){if(pts.size<2)pinch=null;drag=null;return;}const d=drag;drag=null;if(!d||d.moved)return;
     const r=svg.getBoundingClientRect();const sx=(e.clientX-r.left)/r.width*360,sy=(e.clientY-r.top)/r.height*200;
     const hit=(D.bubPos||[]).filter(b=>Math.hypot(b.x-sx,b.y-sy)<16).sort((a,b)=>Math.hypot(a.x-sx,a.y-sy)-Math.hypot(b.x-sx,b.y-sy))[0];
     if(hit){lifeSet(hit.b.t,true);if(hit.b.k==="apki"||hit.b.k==="tel"||hit.b.k==="foto"||hit.b.k==="alarm")showDetail("chwila",hit.b.t);else showDetail(hit.b.k,hit.b.t);return;}
@@ -2086,7 +2149,7 @@ function lifeState(D,t){
   const a=D.act.find(x=>t>=x.a&&t<x.b);if(a)return a.k;
   if(D.scr.some(([a,b])=>t>=a&&t<b))return "phone";
   return "stand";}
-function lifeSet(t,force){const D=LIFE;if(!D)return;t=Math.max(D.t0,Math.min(D.tEnd,t));D.tp=t;
+function lifeSet(t,force,fromLanes){const D=LIFE;if(!D)return;t=Math.max(D.t0,Math.min(D.tEnd,t));D.tp=t;
   const svg=$("lfSvg");if(!svg)return;
   /* niebo, słońce/księżyc, gwiazdy */
   const [c0,c1]=skyAt(t,D.sun);svg.querySelector("#lfS0").setAttribute("stop-color",c0);svg.querySelector("#lfS1").setAttribute("stop-color",c1);
@@ -2098,7 +2161,8 @@ function lifeSet(t,force){const D=LIFE;if(!D)return;t=Math.max(D.t0,Math.min(D.t
   if(force||D.lastDay!==day){svg.querySelector("#lfStars").innerHTML=day?"":Array.from({length:22},(_,i)=>`<circle cx="${(i*73)%350+5}" cy="${(i*37)%70+6}" r="${i%3?0.8:1.3}" class="lfStar" style="animation-delay:${(i%7)*0.4}s"/>`).join("");D.lastDay=day;}
   /* stan i postać */
   const st=lifeState(D,t);
-  if(force||st!==D.st){D.st=st;svg.querySelector("#lfFigW").innerHTML=FIG[st]||FIG.stand;}
+  const of=outfitAt(D,t);
+  if(force||st!==D.st||of!==D.of){D.st=st;D.of=of;svg.querySelector("#lfFigW").innerHTML=avatarSVG(st,of);}
   const moving=["walk","run","drive","bike"].includes(st);svg.classList.toggle("lfMove",moving&&!!D.timer);
   /* paralaksa: dalekie wzgórza wolniej, bliskie drzewa szybciej */
   const hrs=(t-D.t0)/36e5;svg.querySelector("#lfFarIn").setAttribute("transform",`translate(${-((hrs*30)%360)},0)`);
@@ -2106,11 +2170,11 @@ function lifeSet(t,force){const D=LIFE;if(!D)return;t=Math.max(D.t0,Math.min(D.t
   svg.querySelector("#lfRoad").innerHTML=st==="drive"||st==="bike"?Array.from({length:10},(_,i)=>`<rect x="${((i*48-(hrs*900)%48)+480)%480-40}" y="176" width="22" height="3" class="lfDash"/>`).join(""):"";
   /* godziny i dymki zdarzeń w oknie ±(span/2) */
   const span=D.span,X=x=>180+(x-t)/span*360;let tk="";
-  for(let h=Math.floor((t-span/2-D.t0)/36e5);h<=Math.ceil((t+span/2-D.t0)/36e5);h++){const x=X(D.t0+h*36e5);if(x<-10||x>370)continue;tk+=`<line x1="${x}" y1="96" x2="${x}" y2="100" class="lfTk"/><text x="${x}" y="111" text-anchor="middle" class="lfTkT">${((h%24)+24)%24}</text>`;}
+  for(let h=Math.floor((t-span/2-D.t0)/36e5);h<=Math.ceil((t+span/2-D.t0)/36e5);h++){const x=X(D.t0+h*36e5);if(x<-10||x>370)continue;tk+=`<line x1="${x}" y1="74" x2="${x}" y2="78" class="lfTk"/><text x="${x}" y="70" text-anchor="middle" class="lfTkT">${((h%24)+24)%24}</text>`;}
   svg.querySelector("#lfTicks").innerHTML=tk;
   let bb="";const seen=[];D.bubPos=[];
   for(const b of D.bub){const x=X(b.t);if(x<-20||x>380)continue;let lv=0;while(seen.some(s=>s.lv===lv&&Math.abs(s.x-x)<26))lv++;seen.push({x,lv});
-    const y=72-lv*26;const near=Math.abs(x-180)<14;D.bubPos.push({x,y,b});
+    const y=52-lv*24;const near=Math.abs(x-180)<14;D.bubPos.push({x,y,b});
     bb+=`<g class="lfB${near?" lfBn":""}" transform="translate(${x.toFixed(1)},${y})"><circle r="11" fill="${b.c}"/><text y="4" text-anchor="middle">${b.i}</text></g>`;}
   svg.querySelector("#lfBub").innerHTML=bb;
   /* pogoda w tej godzinie: deszcz / śnieg */
@@ -2126,13 +2190,74 @@ function lifeSet(t,force){const D=LIFE;if(!D)return;t=Math.max(D.t0,Math.min(D.t
   {let b=null;for(const e of D.bat){if(e.t<=t)b=e;else break;}let st=0,prev=null;for(const e of D.stp){if(e.t>t)break;if(prev!=null)st+=e.n>=prev?e.n-prev:e.n;prev=e.n;}
     svg.querySelector("#lfHud").textContent=[b?`🔋 ${b.l}%${b.c>0?" ⚡":""}`:"",D.stp.length?`👣 ${nf0.format(st)}`:""].filter(Boolean).join("   ");}
   const pl=(()=>{const s=D.segs.find(s=>t>=s.t0&&t<s.t1&&s.c==="stay");const p=s&&placeAt(s.lat,s.lon);return p?" · "+p.p.name:"";})();
-  svg.querySelector("#lfClock").textContent=fmtT(t);svg.querySelector("#lfSt").textContent=STN[st]+pl;
+  svg.querySelector("#lfClock").textContent=fmtT(t);svg.querySelector("#lfSt").textContent=(st==="drive"?(of==="police"?"Jazda · radiowóz":of==="fire"?"Jazda · wóz strażacki":"Jazda"):STN[st])+pl;
   /* znacznik na mapie */
   if(window.L&&MAP&&D.P.length){let i=0,lo=0,hi=D.P.length-1;while(lo<hi){const m=(lo+hi)>>1;if(D.P[m].t<t)lo=m+1;else hi=m;}i=lo;const p=D.P[i];
     if(p&&Math.abs(p.t-t)<30*60e3){if(!D.mk)D.mk=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="lfMk"></div>`,iconSize:[16,16],iconAnchor:[8,8]}),zIndexOffset:900,interactive:false}).addTo(MAP);else D.mk.setLatLng([p.lat,p.lon]);}}
   /* linia na pasach osi dnia */
   const ln=$("odPhL");if(ln&&D.W){const x=((t-D.t0)/(D.t1-D.t0))*D.W;ln.setAttribute("x1",x);ln.setAttribute("x2",x);ln.style.display="";}
+  if(!fromLanes)odFollow(t);
 }
+
+/* ================= AWATAR z profilu (patrzy w prawo) – stroje: strażak / policja / zwykły ================= */
+const OUT={
+  fire:{top:"#d9a82b",bot:"#cf9f27",arm:"#d9a82b",shoe:"#222",glove:"#d9a82b",stripe:"#26282b",belt:"#c8f526",n:"ubranie strażackie"},
+  police:{top:"#22304f",bot:"#1a253d",arm:"#22304f",shoe:"#111",glove:"#f1c8b3",stripe:null,belt:"#111",badge:true,n:"mundur Policji"},
+  casual:{top:"#3d8bd9",bot:"#33508f",arm:"#3d8bd9",shoe:"#f1f3f5",glove:"#f1c8b3",stripe:null,belt:null,n:"zwykły strój"}};
+const SKIN="#f1c8b3",SKIN2="#e3ab93";
+function avHead(x,y){return `<g transform="translate(${x},${y})"><ellipse cx="0" cy="0" rx="8.2" ry="9" fill="${SKIN}"/><path d="M-8 -2 Q-8.6 -9 -1 -9.3 Q7 -9.5 8 -3" fill="#f4d3c3"/>
+  <ellipse cx="-3.2" cy="0.5" rx="2" ry="2.8" fill="${SKIN2}"/><path d="M7.6 -0.5 Q10.6 1.4 7.8 3.4" fill="${SKIN}" stroke="${SKIN2}" stroke-width=".7"/>
+  <path d="M3.4 -2.6 Q5.4 -3.4 7 -2.4" stroke="#7a5a4a" stroke-width=".9" fill="none"/><circle cx="5.4" cy="-0.6" r=".95" fill="#2b2b2b"/>
+  <path d="M4.6 5.2 Q6.4 5.8 7.6 4.9" stroke="#b5786a" stroke-width=".9" fill="none"/></g>`;}
+/* noga: biodro w (0,0), stopa w dół; prostokąt pomocniczy wyrównuje obrys, by obrót był w biodrze */
+function avLeg(o,cls){return `<g class="avL ${cls}"><rect x="-9" y="0" width="18" height="30" fill="none"/><rect x="-3.6" y="0" width="7.2" height="26" rx="3" fill="${o.bot}"/>
+  ${o.stripe?`<rect x="-3.6" y="19" width="7.2" height="2.4" fill="${o.stripe}"/>`:""}<path d="M-3.8 24 h9.5 q2.2 0 2.2 2.6 v1.4 h-11.7 z" fill="${o.shoe}"/></g>`;}
+function avArm(o,cls,phone){return `<g class="avA ${cls}"><rect x="-7" y="0" width="14" height="24" fill="none"/><rect x="-2.6" y="0" width="5.2" height="20" rx="2.6" fill="${o.arm}"/>
+  ${o.stripe?`<rect x="-2.6" y="14" width="5.2" height="2.2" fill="${o.stripe}"/>`:""}<circle cx="0" cy="21" r="2.8" fill="${o.glove}"/>${phone?`<rect x="-2" y="19" width="4.4" height="7" rx="1" class="lfPhone"/>`:""}</g>`;}
+function avTorso(o){return `<rect x="-6" y="-26" width="12.5" height="27" rx="4.5" fill="${o.top}"/>
+  ${o.stripe?`<rect x="-6" y="-17" width="12.5" height="2.8" fill="${o.stripe}"/><rect x="-6" y="-6" width="12.5" height="2.8" fill="${o.stripe}"/>`:""}
+  ${o.belt?`<rect x="-6.2" y="-1.4" width="12.9" height="2.4" fill="${o.belt}"/>`:""}${o.badge?`<path d="M3 -20 l2 -1.2 l2 1.2 v2.4 l-2 1.4 l-2 -1.4 z" fill="#d9dee3"/><rect x="-6" y="-26" width="12.5" height="3" fill="#2e3f66"/>`:""}
+  ${o===OUT.fire?`<rect x="-4" y="-29.5" width="9" height="4.5" rx="1.5" fill="${o.top}"/>`:""}`;}
+/* postać idąca / biegnąca / stojąca */
+function avBody(o,mode){const run=mode==="run",phone=mode==="phone";
+  const legs=`<g transform="translate(0,-28)">${avLeg(o,"avLB")}${avLeg(o,"avLF")}</g>`;
+  const armB=`<g transform="translate(0,-50)">${avArm(o,"avAB")}</g>`;
+  const armF=phone?`<g transform="translate(1,-50)"><g transform="rotate(-150)">${avArm(o,"",true)}</g></g>`:`<g transform="translate(0,-50)">${avArm(o,"avAF")}</g>`;
+  return `<g class="lfFig av ${run?"avRun":mode==="walk"?"avWalk":"avStand"}"${run?' transform="rotate(8)"':""}>${armB}${legs}<g transform="translate(0,-28)">${avTorso(o)}</g>${avHead(1,-64)}${armF}</g>`;}
+function avCar(o,kind){/* auto z profilu: radiowóz, wóz strażacki albo zwykłe */
+  const pol=kind==="police",fire=kind==="fire";
+  if(fire)return `<g class="lfFig lfCar"><rect x="-46" y="-34" width="64" height="26" rx="3" fill="#d6202a"/><path d="M18 -34 h14 q6 0 9 8 l3 8 v10 h-26 z" fill="#d6202a"/><path d="M22 -30 h9 q3 0 5 6 l1.5 4 h-15.5 z" fill="#a5d8ff"/>
+    ${avHead(28,-24).replace('<g transform','<g opacity=".95" transform')}<rect x="-44" y="-40" width="58" height="3" fill="#ced4da"/>${Array.from({length:7},(_,i)=>`<rect x="${-42+i*8}" y="-42" width="2" height="6" fill="#ced4da"/>`).join("")}
+    <rect x="-46" y="-18" width="90" height="3" fill="#f8f9fa"/><rect x="20" y="-38" width="10" height="4" rx="1.5" class="avBl"/>
+    <g transform="translate(-30,-7)"><g class="lfWheel"><circle r="8"/><path d="M-7 0H7M0-7V7"/></g></g><g transform="translate(30,-7)"><g class="lfWheel"><circle r="8"/><path d="M-7 0H7M0-7V7"/></g></g></g>`;
+  const body=pol?"#f8f9fa":"#ced4da";
+  return `<g class="lfFig lfCar"><path d="M-36-8 L-32-22 Q-27-31 -14-32 L12-32 Q21-31 27-21 L36-18 Q40-17 40-11 L40-6 L-36-6 Z" fill="${body}"/>
+    <path d="M-23-24 L-17-29 L-3-29 L-3-24 Z M1-24 L1-29 L11-29 L20-24 Z" fill="#a5d8ff"/>${avHead(8,-25)}
+    ${pol?`<rect x="-36" y="-17" width="76" height="5" fill="#1c3d8f"/><text x="2" y="-13" text-anchor="middle" font-size="4.6" font-weight="700" fill="#fff" font-family="system-ui">POLICJA</text><rect x="-8" y="-36" width="16" height="4" rx="1.5" class="avBl"/>`:""}
+    <g transform="translate(-22,-5)"><g class="lfWheel"><circle r="7"/><path d="M-6 0H6M0-6V6"/></g></g><g transform="translate(25,-5)"><g class="lfWheel"><circle r="7"/><path d="M-6 0H6M0-6V6"/></g></g></g>`;}
+function avBike(o){return `<g class="lfFig lfBike"><g transform="translate(-16,-9)"><g class="lfWheel lfWheelT"><circle r="9"/><path d="M-8 0H8M0-8V8"/></g></g><g transform="translate(16,-9)"><g class="lfWheel lfWheelT"><circle r="9"/><path d="M-8 0H8M0-8V8"/></g></g>
+  <path d="M-16-9 L-4-24 L10-24 L16-9 M-4-24 L0-9 L10-24" stroke="#fff" stroke-width="2.4" fill="none"/>
+  <g transform="translate(-3,-26)"><g transform="rotate(-20)">${avTorso(o)}</g></g><rect x="-6" y="-30" width="7" height="18" rx="3" fill="${o.bot}" transform="rotate(-35 -3 -28)" class="lfPedal"/>
+  <g transform="translate(3,-49)"><g transform="rotate(-55)">${avArm(o,"")}</g></g>${avHead(4,-60)}</g>`;}
+function avSleep(){return `<g class="lfFig"><rect x="-34" y="-14" width="68" height="10" rx="3" class="lfBed"/><rect x="-36" y="-26" width="5" height="22" rx="2" class="lfBed"/>
+  <g transform="translate(-22,-21) rotate(-90)">${avHead(0,0).replace('<circle cx="5.4" cy="-0.6" r=".95" fill="#2b2b2b"/>','<path d="M4.4 -0.6 h2.2" stroke="#2b2b2b" stroke-width=".8"/>')}</g>
+  <path d="M-14-19 Q5-26 30-18 L30-14 L-14-14 Z" class="lfBlanket"/>
+  <text x="-6" y="-34" class="lfZ lfZ1">z</text><text x="4" y="-46" class="lfZ lfZ2">z</text><text x="14" y="-58" class="lfZ lfZ3">Z</text></g>`;}
+function avatarSVG(st,outfit){const o=OUT[outfit]||OUT.casual;
+  const g=st==="sleep"?avSleep():st==="drive"?avCar(o,outfit):st==="bike"?avBike(o):avBody(o,st==="walk"?"walk":st==="run"?"run":st==="phone"?"phone":"stand");
+  return `<g class="av0" transform="scale(1.12)">${g}</g>`;}
+/* strój zależny od miejsca i alarmu */
+const isWorkPl=p=>{if(!p)return false;const t=tileOf(p);return t==="KP Korsze"||t==="KPP Kętrzyn"||p.kind==="Praca"||p.kind==="Służba"||/komisariat|kpp|policj/i.test(p.name);};
+const isOspPl=p=>!!p&&(p.kind==="OSP / remiza"||/remiza|osp\b|straż/i.test(p.name));
+function outfitAt(D,t){
+  if(D.ev.some(e=>e.ty==="alarm"&&t>=e.t&&t<=e.t+3*36e5)){const s=D.segs.find(s=>t>=s.t0&&t<s.t1);
+    if(!s||s.c!=="stay"||isOspPl(placeAt(s.lat,s.lon))||!isWorkPl(placeAt(s.lat,s.lon)))return "fire";}
+  const stays=D.segs.filter(s=>s.c==="stay");const cur=stays.find(s=>t>=s.t0&&t<s.t1);
+  if(cur){const p=placeAt(cur.lat,cur.lon);if(isOspPl(p))return "fire";if(isWorkPl(p))return "police";return "casual";}
+  const prev=stays.filter(s=>s.t1<=t).pop(),next=stays.find(s=>s.t0>=t);
+  const wp=s=>s&&isWorkPl(placeAt(s.lat,s.lon));
+  if(wp(prev)&&wp(next))return "police";
+  return "casual";}
 
 /* ================= SZCZEGÓŁY po dotknięciu kafelka / dymka / postaci ================= */
 const tr=(t,txt,sub)=>`<div class="dtR" data-t="${t}"><span class="dtT">${fmtT(t)}</span><span class="dtX">${txt}${sub?`<br><span class="note">${sub}</span>`:""}</span></div>`;
@@ -2187,6 +2312,41 @@ function showDetail(kind,t){const I=$("odInfo");if(!I)return;I.classList.remove(
     const lb=$("lfSvg");if(lb)lb.scrollIntoView({behavior:"smooth",block:"center"});});
   I.querySelectorAll("[data-ph]").forEach(async ph=>{try{const u=await photoUrl(ph.dataset.ph);ph.innerHTML=u?`<img src="${u}" alt="">`:"📷";}catch(e){ph.textContent="📷";}});
   I.scrollIntoView({behavior:"smooth",block:"nearest"});}
+
+/* ================= PODSUMOWANIE TYGODNIA ================= */
+const WKM=[{id:"sen",ic:"🌙",n:"Sen",u:"h"},{id:"kroki",ic:"👣",n:"Kroki",u:""},{id:"praca",ic:"👮",n:"Praca",u:"h"},{id:"jazda",ic:"🚗",n:"Jazda",u:"h"},
+  {id:"km",ic:"🧭",n:"Kilometry",u:"km"},{id:"ekran",ic:"📱",n:"Telefon",u:"h"},{id:"apki",ic:"🧩",n:"Aplikacje",u:"h"},{id:"dom",ic:"🏠",n:"Dom",u:"h"}];
+let WKSEL=localStorage.getItem("osczasu-wk")||"sen";
+async function weekStats(k){const out=[];
+  for(let i=6;i>=0;i--){const d=dayShift(k,-i);const [y,m,dd]=d.split("-").map(Number);const t0=new Date(y,m-1,dd).getTime(),t1=new Date(y,m-1,dd+1).getTime();
+    const r={k:d,sen:null,kroki:null,praca:0,jazda:0,km:0,ekran:null,apki:null,dom:0};
+    let segs=[];if(INDEX.days[d]){const x=await loadDay(d);if(x){const A=analyzeDay(x);segs=A.segs;}}
+    for(const s of segs){const dt=(s.t1-s.t0)/36e5;if(s.c==="drive")r.jazda+=dt;if(s.c!=="stay")r.km+=(s.d||0)/1000;
+      if(s.c==="stay"){const p=placeAt(s.lat,s.lon);if(isWorkPl(p))r.praca+=dt;if(p&&tileOf(p)==="Dom")r.dom+=dt;}}
+    const ev=await phDay(d),evP=await phDay(dayShift(d,-1));
+    if(ev.length){const sl=sleepEst(evP.concat(ev),segs,t0,t1);r.sen=sl.reduce((a,x)=>a+(Math.min(x.b,t1)-Math.max(x.a,t0)),0)/36e5;
+      let pv=(evP.filter(e=>e.ty==="stp").pop()||{}).n;let st=0,has=false;for(const e of ev)if(e.ty==="stp"){has=true;if(pv!=null)st+=e.n>=pv?e.n-pv:e.n;pv=e.n;}r.kroki=has?st:null;
+      const sc=intervals(ev.filter(e=>e.ty==="scr"),e=>e.v>0,e=>e.v===0,t0,t1);r.ekran=sc.length?sc.reduce((a,[p,q])=>a+q-p,0)/36e5:null;
+      const ap=ev.filter(e=>e.ty==="app");r.apki=ap.length?ap.reduce((a,e)=>a+(Math.min(e.e,t1)-Math.max(e.t,t0)),0)/36e5:null;}
+    if(!segs.length){r.praca=r.jazda=r.km=r.dom=null;}
+    out.push(r);}
+  return out;}
+const wkFmt=(v,u)=>v==null?"—":u==="h"?(v<1?Math.round(v*60)+" min":nf1.format(v)+" h"):u==="km"?nf1.format(v)+" km":nf0.format(v);
+async function renderWeek(k,tok){const box=$("wkCard");if(!box)return;const S=await weekStats(k);if(tok!==renderTok)return;
+  const m=WKM.find(x=>x.id===WKSEL)||WKM[0];const vals=S.map(r=>r[m.id]);const num=vals.filter(v=>v!=null);
+  const mx=Math.max(1e-9,...num);const sum=num.reduce((a,b)=>a+b,0);const avg=num.length?sum/num.length:null;
+  const W=330,H=110,bw=W/7;
+  const bars=S.map((r,i)=>{const v=r[m.id];const h=v==null?0:Math.max(2,(v/mx)*(H-28));const x=i*bw+6;const sel=r.k===k;
+    const wd=new Date(r.k+"T12:00").toLocaleDateString("pl-PL",{weekday:"short"});
+    return `<g class="wkB" data-k="${r.k}" style="animation-delay:${i*0.05}s"><rect x="${x}" y="${H-16-h}" width="${bw-12}" height="${h}" rx="4" fill="${sel?"var(--acc)":"#74c0fc"}"/>
+      <text x="${x+(bw-12)/2}" y="${H-19-h}" text-anchor="middle" class="wkV">${v==null?"":wkFmt(v,m.u).replace(" h","").replace(" min","′").replace(" km","")}</text>
+      <text x="${x+(bw-12)/2}" y="${H-3}" text-anchor="middle" class="wkD${sel?" wkDs":""}">${wd} ${+r.k.slice(8)}</text></g>`;}).join("");
+  box.innerHTML=`<div class="row" style="margin-bottom:6px"><b class="grow">📅 Tydzień</b><span class="note">${dayLabel(S[0].k).replace(/,? \\d{4}.*$/,"")} – ${dayLabel(k).replace(/,? \\d{4}.*$/,"")}</span></div>
+    <div class="wkM">${WKM.map(x=>`<button class="sm${x.id===m.id?" pri":""}" data-m="${x.id}">${x.ic} ${x.n}</button>`).join("")}</div>
+    <svg viewBox="0 0 ${W} ${H}" class="wkSvg">${avg!=null?`<line x1="0" x2="${W}" y1="${H-16-(avg/mx)*(H-28)}" y2="${H-16-(avg/mx)*(H-28)}" class="wkAvg"/>`:""}${bars}</svg>
+    <p class="note" style="margin:4px 0 0">${m.ic} ${m.n}: razem <b>${wkFmt(num.length?sum:null,m.u)}</b> · średnio <b>${wkFmt(avg,m.u)}</b> dziennie${num.length<7?` · dane z ${num.length} z 7 dni`:""}. Dotknij słupka, aby otworzyć dzień.</p>`;
+  box.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{WKSEL=b.dataset.m;try{localStorage.setItem("osczasu-wk",WKSEL);}catch(e){}renderWeek(k,renderTok);});
+  box.querySelectorAll("[data-k]").forEach(g=>g.onclick=()=>{if(INDEX.days[g.dataset.k])show(g.dataset.k);});}
 
 </script>
 </body></html>
