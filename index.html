@@ -179,6 +179,16 @@ a.btn{display:inline-block;text-decoration:none;color:inherit}a.btn.pri{color:#f
 .dtBar i{display:block;width:100%;background:#12b886;border-radius:2px 2px 0 0;min-height:1px;animation:odUp .6s both;transform-origin:bottom}.dtBar span{font-size:8px;color:var(--mut)}
 .dtW{margin-top:6px}.dtW tr[data-t]{cursor:pointer}
 .lfTon{outline:3px solid #fff;outline-offset:-3px;filter:brightness(1.1)}
+
+/* tryb zwarty osi dnia */
+.odlabs{flex:0 0 66px!important}.odlab{font-size:9.5px!important;gap:3px!important;padding:0 3px!important}.odlab>span:first-child{font-size:11px!important}
+.odlab b{font-size:9.5px}.ods{font-size:8.5px!important}.odwx{font-size:9.5px!important}.odt{font-size:9px!important}
+.lfSvg{max-height:170px!important}
+.lfT{padding:3px 1px 2px!important}.lfTi{font-size:13px!important}.lfTv{font-size:11.5px!important}.lfTn{font-size:8.5px!important}
+.lfTiles{gap:2px!important;margin:4px 0 2px!important}
+.lfPlay{width:34px!important;height:34px!important;font-size:13px!important;right:8px!important;bottom:8px!important}
+#odCard .row .sm{padding:4px 8px}
+.odln{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 </style>
 </head>
 <body>
@@ -406,7 +416,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 00:10";
+const APPVER="5.12.2026 00:20";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -1839,97 +1849,98 @@ async function renderOD(k,A,tok){const box=$("odCard");if(!box)return;
   const INFO=[];const info=(html)=>{INFO.push(html);return INFO.length-1;};
   const lanes=[];const has=ev.length>0;const SL=sleepEst(evPrev.concat(ev),segs,t0,t1);
   const bar=(a,b,yy,h,col,i,txt,cls)=>{const x=X(a),w=Math.max(2,X(b)-x);return `<g class="odi ${cls||""}" data-i="${i}"><rect x="${x.toFixed(1)}" y="${yy}" width="${w.toFixed(1)}" height="${h}" rx="4" fill="${col}"/>${txt&&w>34?`<text x="${(x+4).toFixed(1)}" y="${yy+h/2+4}" class="odt">${esc(txt).slice(0,Math.floor(w/6.5))}</text>`:""}</g>`;};
-  const sym=(t,yy,s,i,cls)=>`<g class="odi ${cls||""}" data-i="${i}"><circle cx="${X(t).toFixed(1)}" cy="${yy}" r="11" class="odc"/><text x="${X(t).toFixed(1)}" y="${yy+5}" text-anchor="middle" class="ods">${s}</text></g>`;
-  const LN=(id,h,svg,extra)=>{if(odOn(id))lanes.push({id,h,svg,extra});};
+  const sym=(t,yy,s,i,cls)=>`<g class="odi ${cls||""}" data-i="${i}"><circle cx="${X(t).toFixed(1)}" cy="9" r="7.5" class="odc"/><text x="${X(t).toFixed(1)}" y="12.5" text-anchor="middle" class="ods">${s}</text></g>`;
+  const MISS=[];const LN=(id,h,svg,extra)=>{if(!odOn(id))return;if(svg==null||svg===""){MISS.push(id);return;}lanes.push({id,h,svg,extra});};
   /* ruch */
-  LN("ruch",26,segs.map(s=>bar(s.t0,s.t1,4,18,ccol(s.c),info(`<b>${s.c==="stay"?"Pobyt":CLS[s.c].n}</b> ${fmtT(s.t0)}–${fmtT(s.t1)} (${fmtDur((s.t1-s.t0)/1000)})${s.d?" · "+fmtKm(s.d):""}${s.c==="drive"&&s.score!=null?" · styl jazdy "+s.score+"%":""}`),s.c==="drive"?"🚗":s.c==="walk"?"🚶":"","odg")).join(""));
+  LN("ruch",16,segs.map(s=>bar(s.t0,s.t1,2,12,ccol(s.c),info(`<b>${s.c==="stay"?"Pobyt":CLS[s.c].n}</b> ${fmtT(s.t0)}–${fmtT(s.t1)} (${fmtDur((s.t1-s.t0)/1000)})${s.d?" · "+fmtKm(s.d):""}${s.c==="drive"&&s.score!=null?" · styl jazdy "+s.score+"%":""}`),s.c==="drive"?"🚗":s.c==="walk"?"🚶":"","odg")).join(""));
   /* miejsca */
-  LN("miejsca",26,segs.filter(s=>s.c==="stay").map(s=>{const pl=placeAt(s.lat,s.lon);const g=GEO.get(gkey(s.lat,s.lon));const nm=pl?pl.p.name:(g?addrTxt(g):"");
-    return bar(s.t0,s.t1,4,18,pl?"#5c7cfa":"#adb5bd",info(`<b>📍 ${esc(nm||"Pobyt")}</b><br>${fmtT(s.t0)}–${fmtT(s.t1)} · ${fmtDur((s.t1-s.t0)/1000)}`),nm,"odg");}).join(""));
+  LN("miejsca",16,segs.filter(s=>s.c==="stay").map(s=>{const pl=placeAt(s.lat,s.lon);const g=GEO.get(gkey(s.lat,s.lon));const nm=pl?pl.p.name:(g?addrTxt(g):"");
+    return bar(s.t0,s.t1,2,12,pl?"#5c7cfa":"#adb5bd",info(`<b>📍 ${esc(nm||"Pobyt")}</b><br>${fmtT(s.t0)}–${fmtT(s.t1)} · ${fmtDur((s.t1-s.t0)/1000)}`),nm,"odg");}).join(""));
   /* aktywność (telefon) */
   {const acts={};for(const e of ev.filter(e=>e.ty==="act")){(acts[e.a]=acts[e.a]||[]).push(e);}let s="";
     for(const a in acts){if(a==="bezruch")continue;for(const [p,q] of intervals(acts[a],e=>e.e===1,e=>e.e===0,t0,t1))
-      s+=bar(p,q,4,18,ACTC[a]?ccol(ACTC[a]):"#999",info(`<b>${ACTI[a]||""} ${a}</b> (rozpoznanie telefonu) ${fmtT(p)}–${fmtT(q)} · ${fmtDur((q-p)/1000)}`),(ACTI[a]||"")+" "+a,"odg");}
-    LN("akt",26,s||(has?"":null));}
+      s+=bar(p,q,2,12,ACTC[a]?ccol(ACTC[a]):"#999",info(`<b>${ACTI[a]||""} ${a}</b> (rozpoznanie telefonu) ${fmtT(p)}–${fmtT(q)} · ${fmtDur((q-p)/1000)}`),(ACTI[a]||"")+" "+a,"odg");}
+    LN("akt",16,s||(has?"":null));}
   /* kroki – słupki godzinowe */
   {const st=ev.filter(e=>e.ty==="stp");const pv=evPrev.filter(e=>e.ty==="stp").pop();let prev=pv?pv.n:null;const hr=new Array(24).fill(0);
     for(const e of st){if(prev!=null){const dlt=e.n>=prev?e.n-prev:e.n;const h=new Date(e.t).getHours();if(dlt<20000)hr[h]+=dlt;}prev=e.n;}
     const tot=hr.reduce((a,b)=>a+b,0),mx=Math.max(1,...hr);let s="";
-    hr.forEach((v,h)=>{if(!v)return;const a=t0+h*3600e3,hh=Math.max(2,30*v/mx);s+=`<g class="odi odb" data-i="${info(`<b>👣 ${nf0.format(v)} kroków</b> w godz. ${h}:00–${h+1}:00`)}"><rect x="${(X(a)+1).toFixed(1)}" y="${34-hh}" width="${Math.max(2,X(a+3600e3)-X(a)-2).toFixed(1)}" height="${hh}" rx="2" fill="#20c997"/></g>`;});
-    LN("kroki",36,st.length?s:null,tot?nf0.format(tot):"");}
+    hr.forEach((v,h)=>{if(!v)return;const a=t0+h*3600e3,hh=Math.max(2,18*v/mx);s+=`<g class="odi odb" data-i="${info(`<b>👣 ${nf0.format(v)} kroków</b> w godz. ${h}:00–${h+1}:00`)}"><rect x="${(X(a)+1).toFixed(1)}" y="${20-hh}" width="${Math.max(2,X(a+3600e3)-X(a)-2).toFixed(1)}" height="${hh}" rx="2" fill="#20c997"/></g>`;});
+    LN("kroki",22,st.length?s:null,tot?nf0.format(tot):"");}
   /* ekran */
   {const iv=intervals(ev.filter(e=>e.ty==="scr"),e=>e.v>0,e=>e.v===0,t0,t1);const tot=iv.reduce((s,[a,b])=>s+b-a,0);
-    LN("ekran",22,iv.length?iv.map(([a,b])=>bar(a,b,4,14,"#845ef7",info(`<b>📱 Ekran włączony</b> ${fmtT(a)}–${fmtT(b)} · ${fmtDur((b-a)/1000)}`))).join(""):null,tot?fmtDur(tot/1000):"");}
+    LN("ekran",14,iv.length?iv.map(([a,b])=>bar(a,b,2,10,"#845ef7",info(`<b>📱 Ekran włączony</b> ${fmtT(a)}–${fmtT(b)} · ${fmtDur((b-a)/1000)}`))).join(""):null,tot?fmtDur(tot/1000):"");}
   /* aplikacje */
   {const ap=ev.filter(e=>e.ty==="app");const sum={};
     const s=ap.map(e=>{const a=Math.max(e.t,t0),b=Math.min(e.e||e.t,t1);sum[e.n||e.p]=(sum[e.n||e.p]||0)+(b-a);
-      return bar(a,b,4,18,`hsl(${hue(e.p)},62%,52%)`,info(`<b>🧩 ${esc(e.n||e.p)}</b><br>${fmtTs(e.t)}–${fmtTs(e.e)} · ${fmtDur(((e.e||e.t)-e.t)/1000)}`),e.n||e.p,"odg");}).join("");
+      return bar(a,b,2,12,`hsl(${hue(e.p)},62%,52%)`,info(`<b>🧩 ${esc(e.n||e.p)}</b><br>${fmtTs(e.t)}–${fmtTs(e.e)} · ${fmtDur(((e.e||e.t)-e.t)/1000)}`),e.n||e.p,"odg");}).join("");
     const top=Object.entries(sum).sort((a,b)=>b[1]-a[1]).slice(0,8);
-    LN("apki",26,ap.length?s:null,"",top.length?`<div class="odtop">${top.map(([n,v])=>`<span class="odchip" style="border-color:hsl(${hue((ap.find(e=>(e.n||e.p)===n)||{}).p)},62%,52%)">${esc(n)} <b>${fmtDur(v/1000)}</b></span>`).join("")}</div>`:"");}
+    LN("apki",16,ap.length?s:null,"",top.length?`<div class="odtop">${top.map(([n,v])=>`<span class="odchip" style="border-color:hsl(${hue((ap.find(e=>(e.n||e.p)===n)||{}).p)},62%,52%)">${esc(n)} <b>${fmtDur(v/1000)}</b></span>`).join("")}</div>`:"");}
   /* rozmowy */
   {const cs=(typeof CALLS!=="undefined"?CALLS:[]).filter(c=>c.t>=t0&&c.t<t1);
-    LN("tel",30,cs.length?cs.map(c=>c.d>60?bar(c.t,c.t+c.d*1000,6,18,CALLC[c.ty]||"#868e96",info(`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)} · ${fmtDur(c.d)}`),"☎"):sym(c.t,15,"☎",info(`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)}${c.d>0?" · "+fmtDur(c.d):""}`),"odp")).join(""):null);}
+    LN("tel",18,cs.length?cs.map(c=>c.d>60?bar(c.t,c.t+c.d*1000,3,12,CALLC[c.ty]||"#868e96",info(`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)} · ${fmtDur(c.d)}`),"☎"):sym(c.t,15,"☎",info(`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)}${c.d>0?" · "+fmtDur(c.d):""}`),"odp")).join(""):null);}
   /* zdjęcia */
-  {const fs=ev.filter(e=>e.ty==="foto");LN("foto",30,fs.length?fs.map(f=>sym(f.t,15,"📷",info(`<b>📷 Zdjęcie</b> ${fmtTs(f.t)}${f.lat?` · <a href="#" data-fly="${f.lat},${f.lon}">pokaż na mapie</a>`:""}<div class="odph" data-ph="${esc(f.f)}">wczytywanie miniatury…</div>`),"odp")).join(""):null,fs.length?fs.length+"":"");}
+  {const fs=ev.filter(e=>e.ty==="foto");LN("foto",18,fs.length?fs.map(f=>sym(f.t,15,"📷",info(`<b>📷 Zdjęcie</b> ${fmtTs(f.t)}${f.lat?` · <a href="#" data-fly="${f.lat},${f.lon}">pokaż na mapie</a>`:""}<div class="odph" data-ph="${esc(f.f)}">wczytywanie miniatury…</div>`),"odp")).join(""):null,fs.length?fs.length+"":"");}
   /* alarmy */
-  {const al=ev.filter(e=>e.ty==="alarm");LN("alarm",30,al.length?al.map(a=>sym(a.t,15,"🚒",info(`<b>🚒 Alarm OSP ${fmtTs(a.t)}</b><br>${esc(alarmText(a))}${a.odbior&&a.odbior-a.t>60e3?`<br><span class="note">telefon pokazał powiadomienie o ${fmtTs(a.odbior)} (opóźnienie ${fmtDur((a.odbior-a.t)/1000)})</span>`:""}`),"odp oda")).join(""):null,al.length?al.length+"":"");}
+  {const al=ev.filter(e=>e.ty==="alarm");LN("alarm",18,al.length?al.map(a=>sym(a.t,15,"🚒",info(`<b>🚒 Alarm OSP ${fmtTs(a.t)}</b><br>${esc(alarmText(a))}${a.odbior&&a.odbior-a.t>60e3?`<br><span class="note">telefon pokazał powiadomienie o ${fmtTs(a.odbior)} (opóźnienie ${fmtDur((a.odbior-a.t)/1000)})</span>`:""}`),"odp oda")).join(""):null,al.length?al.length+"":"");}
   /* bateria */
   {const bt=evPrev.filter(e=>e.ty==="bat").slice(-1).concat(ev.filter(e=>e.ty==="bat"));let s="";
-    if(bt.length>1){const H=44,Y=v=>4+H-(v/100)*H;
+    if(bt.length>1){const H=24,Y=v=>3+H-(v/100)*H;
       const ch=intervals(bt,e=>e.c>0,e=>e.c===0,t0,t1);
       for(const [a,b] of ch){const l0=(bt.filter(e=>e.t<=a).pop()||bt[0]).l,l1=(bt.filter(e=>e.t<=b).pop()||bt[bt.length-1]).l;
-        s+=`<g class="odi" data-i="${info(`<b>⚡ Ładowanie</b> ${fmtT(a)}–${fmtT(b)} · ${fmtDur((b-a)/1000)} · ${l0}% → ${l1}%`)}"><rect x="${X(a).toFixed(1)}" y="2" width="${Math.max(3,X(b)-X(a)).toFixed(1)}" height="${H+4}" fill="#40c057" opacity=".18" rx="3"/><text x="${(X(a)+2).toFixed(1)}" y="14" class="ods" style="font-size:11px">⚡</text></g>`;}
+        s+=`<g class="odi" data-i="${info(`<b>⚡ Ładowanie</b> ${fmtT(a)}–${fmtT(b)} · ${fmtDur((b-a)/1000)} · ${l0}% → ${l1}%`)}"><rect x="${X(a).toFixed(1)}" y="2" width="${Math.max(3,X(b)-X(a)).toFixed(1)}" height="${H+4}" fill="#40c057" opacity=".18" rx="3"/><text x="${(X(a)+2).toFixed(1)}" y="10" class="ods" style="font-size:8px">⚡</text></g>`;}
       const pts=[];let last=null;for(const e of bt){const t=Math.max(t0,Math.min(t1,e.t));if(last!=null)pts.push([X(t),Y(last)]);pts.push([X(t),Y(e.l)]);last=e.l;}
       const tEnd=Math.min(t1,Date.now());if(last!=null&&tEnd>t0)pts.push([X(tEnd),Y(last)]);
       const pl=pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
       s+=`<polyline points="${pl}" fill="none" stroke="#fab005" stroke-width="2.2" class="odline"/>`;
-      s+=`<text x="${W-4}" y="${Y(100)+10}" text-anchor="end" class="odax">100%</text><text x="${W-4}" y="${Y(0)}" text-anchor="end" class="odax">0%</text>`;
+      s+=``;
       const mn=Math.min(...bt.filter(e=>e.t>=t0).map(e=>e.l)),cur=bt[bt.length-1].l;
-      LN("bat",52,s,`${cur}%${isFinite(mn)?" · min "+mn+"%":""}`);}else LN("bat",52,null);}
+      LN("bat",30,s,`${cur}%${isFinite(mn)?" · min "+mn+"%":""}`);}else LN("bat",30,null);}
   /* sen */
   {const sl=SL;
-    LN("sen",26,sl.length?sl.map(x=>bar(x.ca,x.cb,4,18,"#364fc7",info(`<b>🌙 Sen (szacunek)</b> ${dateKey(x.a)!==k?"(od poprzedniego dnia) ":""}${fmtT(x.a)}–${fmtT(x.b)} · ${fmtDur((x.b-x.a)/1000)}<br><span class="note">Na podstawie wyłączonego ekranu, braku użycia aplikacji i braku ruchu. To szacunek, nie pomiar.</span>`),"🌙 sen","odg")).join(""):(has?"":null),
+    LN("sen",16,sl.length?sl.map(x=>bar(x.ca,x.cb,2,12,"#364fc7",info(`<b>🌙 Sen (szacunek)</b> ${dateKey(x.a)!==k?"(od poprzedniego dnia) ":""}${fmtT(x.a)}–${fmtT(x.b)} · ${fmtDur((x.b-x.a)/1000)}<br><span class="note">Na podstawie wyłączonego ekranu, braku użycia aplikacji i braku ruchu. To szacunek, nie pomiar.</span>`),"🌙 sen","odg")).join(""):(has?"":null),
       sl.length?fmtDur(sl.reduce((s,x)=>s+x.b-x.a,0)/1000):"");}
   /* szarpnięcia (akcelerometr) */
-  {const ac=ev.filter(e=>e.ty==="acc");LN("szarp",30,ac.length?ac.map(a=>{const hh=Math.min(24,4+a.pk*2.2);const col=a.pk>=6?"#c92a2a":a.pk>=4.5?"#e8590c":"#e0a800";
-      return `<g class="odi odb" data-i="${info(`<b>💥 Szarpnięcie</b> ${fmtTs(a.t)} · ${nf1.format(a.pk)} m/s² (${nf2.format(a.pk/9.81)} g) przez ${nf1.format(a.ms/1000)} s<br><span class="note">Akcelerometr telefonu w czasie jazdy. Telefon luzem w aucie lub w kieszeni zawyża wynik.</span>`)}"><rect x="${(X(a.t)-1.5).toFixed(1)}" y="${28-hh}" width="3" height="${hh}" fill="${col}" rx="1"/></g>`;}).join(""):null,ac.length?ac.length+"":"");}
+  {const ac=ev.filter(e=>e.ty==="acc");LN("szarp",18,ac.length?ac.map(a=>{const hh=Math.min(15,3+a.pk*1.5);const col=a.pk>=6?"#c92a2a":a.pk>=4.5?"#e8590c":"#e0a800";
+      return `<g class="odi odb" data-i="${info(`<b>💥 Szarpnięcie</b> ${fmtTs(a.t)} · ${nf1.format(a.pk)} m/s² (${nf2.format(a.pk/9.81)} g) przez ${nf1.format(a.ms/1000)} s<br><span class="note">Akcelerometr telefonu w czasie jazdy. Telefon luzem w aucie lub w kieszeni zawyża wynik.</span>`)}"><rect x="${(X(a.t)-1.5).toFixed(1)}" y="${17-hh}" width="3" height="${hh}" fill="${col}" rx="1"/></g>`;}).join(""):null,ac.length?ac.length+"":"");}
   /* ciśnienie */
   {const pr=ev.filter(e=>e.ty==="prs");let s=null,ex="";
-    if(pr.length>1){const v=pr.map(e=>e.hpa),mn=Math.min(...v),mx=Math.max(...v),rg=Math.max(2,mx-mn);const Y=x=>34-((x-mn)/rg)*28;
+    if(pr.length>1){const v=pr.map(e=>e.hpa),mn=Math.min(...v),mx=Math.max(...v),rg=Math.max(2,mx-mn);const Y=x=>21-((x-mn)/rg)*18;
       s=`<polyline points="${pr.map(e=>X(e.t).toFixed(1)+","+Y(e.hpa).toFixed(1)).join(" ")}" fill="none" stroke="#15aabf" stroke-width="2" class="odline"/>`+
         pr.filter((e,i)=>i%6===0).map(e=>`<g class="odi" data-i="${info(`<b>🧪 ${nf1.format(e.hpa)} hPa</b> o ${fmtT(e.t)} (ciśnienie na wysokości telefonu, bez przeliczenia do poziomu morza)`)}"><circle cx="${X(e.t).toFixed(1)}" cy="${Y(e.hpa).toFixed(1)}" r="5" fill="transparent"/></g>`).join("");
       ex=`${nf1.format(mn)}–${nf1.format(mx)} hPa`;}
-    LN("prs",38,s,ex);}
+    LN("prs",24,s,ex);}
   /* pogoda */
   let wx=await weatherDay(k,cLat,cLon);if(tok!==renderTok)return;
-  if(wx&&wx.t){const tt=wx.temp,mn=Math.min(...tt),mx=Math.max(...tt),rg=Math.max(3,mx-mn);const Y=v=>36-((v-mn)/rg)*30;
+  if(wx&&wx.t){const tt=wx.temp,mn=Math.min(...tt),mx=Math.max(...tt),rg=Math.max(3,mx-mn);const Y=v=>25-((v-mn)/rg)*16;
     const WI=c=>c==null?"":c>=95?"⛈️":c>=71&&c<=86?"🌨️":c>=51?"🌧️":c>=45?"🌫️":c>=3?"☁️":c>=1?"⛅":"☀️";
     const pts=wx.t.map((t,i)=>X(t+1800e3).toFixed(1)+","+Y(tt[i]).toFixed(1)).join(" ");
     let s=`<polyline points="${pts}" fill="none" stroke="#fa5252" stroke-width="2" class="odline"/>`;
     wx.t.forEach((t,i)=>{if(i%3===0)s+=`<g class="odi" data-i="${info(`<b>🌡️ ${nf1.format(tt[i])} °C</b> ${fmtT(t)}–${fmtT(t+3600e3)} ${WI(wx.wc[i])}<br><span class="note">${esc(wx.src)}, Open-Meteo, punkt ${wx.lat.toFixed(2)}, ${wx.lon.toFixed(2)}</span>`)}"><text x="${X(t+1800e3).toFixed(1)}" y="${Math.max(10,Y(tt[i])-4).toFixed(1)}" text-anchor="middle" class="odwx">${WI(wx.wc[i])}</text></g>`;});
-    LN("temp",42,s,`${nf1.format(mn)}…${nf1.format(mx)} °C`);
+    LN("temp",28,s,`${nf1.format(mn)}…${nf1.format(mx)} °C`);
     const pm=Math.max(1,...wx.pr);const tot=wx.pr.reduce((a,b)=>a+b,0);
-    LN("opad",30,wx.pr.map((v,i)=>v>0?`<g class="odi odb" data-i="${info(`<b>🌧️ ${nf1.format(v)} mm</b> w godz. ${fmtT(wx.t[i])}–${fmtT(wx.t[i]+3600e3)}<br><span class="note">${esc(wx.src)}, Open-Meteo</span>`)}"><rect x="${(X(wx.t[i])+1).toFixed(1)}" y="${26-Math.max(2,22*v/pm)}" width="${Math.max(2,X(wx.t[i]+3600e3)-X(wx.t[i])-2).toFixed(1)}" height="${Math.max(2,22*v/pm)}" fill="#339af0" rx="2"/></g>`:"").join("")||`<text x="6" y="18" class="odax">bez opadów</text>`,tot>0?nf1.format(tot)+" mm":"0 mm");}
+    LN("opad",18,wx.pr.map((v,i)=>v>0?`<g class="odi odb" data-i="${info(`<b>🌧️ ${nf1.format(v)} mm</b> w godz. ${fmtT(wx.t[i])}–${fmtT(wx.t[i]+3600e3)}<br><span class="note">${esc(wx.src)}, Open-Meteo</span>`)}"><rect x="${(X(wx.t[i])+1).toFixed(1)}" y="${16-Math.max(2,14*v/pm)}" width="${Math.max(2,X(wx.t[i]+3600e3)-X(wx.t[i])-2).toFixed(1)}" height="${Math.max(2,14*v/pm)}" fill="#339af0" rx="2"/></g>`:"").join("")||`<text x="6" y="13" class="odax">bez opadów</text>`,tot>0?nf1.format(tot)+" mm":"0 mm");}
   else{LN("temp",22,null);LN("opad",22,null);}
   /* siatka godzin + „teraz” */
-  const tot=lanes.reduce((s,l)=>s+l.h+(l.extra&&l.extra.startsWith("<")?0:0),0)+22;
+  const tot=lanes.reduce((s,l)=>s+l.h,0)+16;
   let grid="";for(let h=0;h<=24;h++){const x=X(t0+h*3600e3);const step=W/24<28?3:W/24<55?2:1;
-    grid+=`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${tot}" class="odgl${h%6===0?" odg6":""}"/>`;if(h%step===0&&h<24)grid+=`<text x="${(x+2).toFixed(1)}" y="${tot-6}" class="odax">${h}:00</text>`;}
-  const now=Date.now();const nowSvg=now>=t0&&now<t1?`<g class="odnow"><line x1="${X(now).toFixed(1)}" y1="0" x2="${X(now).toFixed(1)}" y2="${tot-16}"/><circle cx="${X(now).toFixed(1)}" cy="${tot-16}" r="4"/></g>`:"";
+    grid+=`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${tot}" class="odgl${h%6===0?" odg6":""}"/>`;if(h%step===0&&h<24)grid+=`<text x="${(x+2).toFixed(1)}" y="${tot-4}" class="odax">${h}</text>`;}
+  const now=Date.now();const nowSvg=now>=t0&&now<t1?`<g class="odnow"><line x1="${X(now).toFixed(1)}" y1="0" x2="${X(now).toFixed(1)}" y2="${tot-12}"/><circle cx="${X(now).toFixed(1)}" cy="${tot-12}" r="3"/></g>`:"";
   let yy=0,body="",labels="";
   for(const l of lanes){const empty=l.svg==null;
-    body+=`<g transform="translate(0,${yy})" class="odlane"><rect x="0" y="0" width="${W}" height="${l.h}" class="odbg"/>${empty?`<text x="8" y="${l.h/2+4}" class="odax">${has||!["akt","kroki","ekran","apki","foto","alarm","bat","sen","szarp","prs"].includes(l.id)?"brak danych":"brak danych z aplikacji Oś czasu-EIV"}</text>`:l.svg}</g>`;
-    const d=ODL.find(x=>x.id===l.id);labels+=`<div class="odlab" style="height:${l.h}px"><span>${d.ic}</span><span class="odln">${d.n}${l.extra&&!l.extra.startsWith("<")?`<br><b>${l.extra}</b>`:""}</span></div>`;yy+=l.h;}
+    body+=`<g transform="translate(0,${yy})" class="odlane"><rect x="0" y="0" width="${W}" height="${l.h}" class="odbg"/>${l.svg}</g>`;
+    const d=ODL.find(x=>x.id===l.id);labels+=`<div class="odlab" style="height:${l.h}px" title="${d.n}"><span>${d.ic}</span><span class="odln">${l.extra&&!l.extra.startsWith("<")?`<b>${String(l.extra).replace(/ \d+ s$/,"")}</b>`:d.n}</span></div>`;yy+=l.h;}
   const extras=lanes.filter(l=>l.extra&&l.extra.startsWith("<")).map(l=>l.extra).join("");
-  box.innerHTML=lifeHTML()+`<div class="row" style="margin:10px 0 6px"><b class="grow">⏱ Oś dnia – pasy</b>
+  box.innerHTML=lifeHTML()+`<div class="row" style="margin:10px 0 6px"><b class="grow">⏱ Pasy</b>
       <span class="odzm">${[1,2,4,8].map(z=>`<button class="sm${z===ODZ?" pri":""}" data-z="${z}">${z}×</button>`).join("")}</span>
-      <button class="sm" id="odCfg">Pasy</button></div>
+      <button class="sm" id="odCfg">Pasy</button><button class="sm" id="odSync" title="Pobierz nowe dane teraz">⟳</button></div>
     <div id="odPick" class="odpick" style="display:none">${ODL.map(l=>`<label><input type="checkbox" data-l="${l.id}" ${odOn(l.id)?"checked":""}> ${l.ic} ${l.n}</label>`).join("")}</div>
-    <div class="odwrap"><div class="odlabs">${labels}<div style="height:22px"></div></div>
-      <div class="odsc" id="odSc"><svg width="${W}" height="${tot}" class="odsvg">${grid}<g>${body}</g>${nowSvg}<line id="odPhL" x1="0" y1="0" x2="0" y2="${tot-16}" class="odph" style="display:none"/></svg></div></div>
-    <div id="odInfo" class="odinfo note">Dotknij elementu na osi, aby zobaczyć szczegóły.</div>${extras}
+    <div class="odwrap"><div class="odlabs">${labels}<div style="height:16px"></div></div>
+      <div class="odsc" id="odSc"><svg width="${W}" height="${tot}" class="odsvg">${grid}<g>${body}</g>${nowSvg}<line id="odPhL" x1="0" y1="0" x2="0" y2="${tot-12}" class="odph" style="display:none"/></svg></div></div>
+    ${MISS.length?`<p class="note" style="margin:4px 0 0;font-size:11px">Bez danych tego dnia: ${MISS.map(id=>{const d=ODL.find(x=>x.id===id);return d.ic+" "+d.n;}).join(", ")}</p>`:""}<div id="odInfo" class="odinfo note">Dotknij kafelka, dymka, postaci lub paska, aby zobaczyć szczegóły.</div>${extras}
     ${!has?`<p class="note" style="margin:6px 0 0">Pasy z telefonu (aktywność, kroki, ekran, aplikacje, zdjęcia, alarmy, bateria, sen, ciśnienie) wypełnią się, gdy aplikacja <b>Oś czasu-EIV</b> wyśle dane z tego dnia.</p>`:""}`;
   box.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>{ODZ=+b.dataset.z;try{localStorage.setItem("osczasu-odz",ODZ);}catch(e){}renderOD(k,A,renderTok);});
+  $("odSync").onclick=()=>{if(typeof driveSync==="function"&&(driveReady()||proxyOk()))driveSync(true);};
   $("odCfg").onclick=()=>{const p=$("odPick");p.style.display=p.style.display==="none"?"flex":"none";};
   box.querySelectorAll("[data-l]").forEach(c=>c.onchange=()=>{ODS[c.dataset.l]=c.checked;odSave();renderOD(k,A,renderTok).then(()=>{const p=$("odPick");if(p)p.style.display="flex";});});
   const sc=$("odSc");if(ODZ>1&&now>=t0&&now<t1)sc.scrollLeft=Math.max(0,X(now)-sc.clientWidth/2);
