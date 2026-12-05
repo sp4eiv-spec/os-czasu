@@ -207,6 +207,12 @@ a.btn{display:inline-block;text-decoration:none;color:inherit}a.btn.pri{color:#f
 .wkSvg{width:100%;height:auto;display:block}.wkB{cursor:pointer;transform-box:fill-box;transform-origin:50% 100%;animation:odUp .6s cubic-bezier(.2,.8,.2,1) both}
 .wkV{font:600 9px system-ui;fill:var(--fg)}.wkD{font:10px system-ui;fill:var(--mut)}.wkDs{fill:var(--acc);font-weight:700}.wkAvg{stroke:#fa5252;stroke-dasharray:4 3;stroke-width:1.2}
 .av0 .lfFig{stroke:none}.av0 .lfBlanket{fill:#748ffc}
+
+.lfPl{font-size:12.5px;font-weight:600;padding:4px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lfStrip{display:block;width:100%;height:auto;margin:2px 0 4px;touch-action:pan-y;cursor:pointer}
+.lsAx{stroke:var(--line);stroke-width:2}.lsTk{stroke:var(--mut);stroke-width:1}.lsT{font:9px system-ui;fill:var(--mut)}
+.lsPh{stroke:#e03131;stroke-width:2}.lsPhC{fill:#e03131}
+.odsc{touch-action:pan-x pan-y!important;cursor:grab}
 </style>
 </head>
 <body>
@@ -434,7 +440,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 02:00";
+const APPVER="5.12.2026 16:30";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -866,7 +872,7 @@ async function show(k,keepView){
       <input id="pRng" type="range" min="0" max="1000" value="0"><span id="pInfo" class="note"></span></div>
     <div class="chHdr"><b>Prędkość${P.some(p=>p.hr!=null)?" i tętno":""}</b></div><div id="chart"></div>
     <div class="legend" id="legend"></div></div>`;
-  if(!PERIOD)h+=`<div class="card" id="odCard"><p class="note">⏱ Oś dnia – wczytywanie…</p></div><div class="card" id="wkCard"><p class="note">📅 Tydzień – liczenie…</p></div>`;
+  if(!PERIOD)h+=`<div class="card" id="odCard"><p class="note">⏱ Oś dnia – wczytywanie…</p></div><div class="card" id="dyCard"></div><div class="card" id="wkCard"><p class="note">📅 Tydzień – liczenie…</p></div>`;
   h+=`<div class="card"><div class="row" style="margin-bottom:4px"><b class="grow">Oś czasu</b>
       <button class="sm" id="eRap">Raport</button>${PERIOD?"":`<button class="sm" id="eCsv">CSV</button><button class="sm" id="eGpx">GPX</button>${driveReady()?'<button class="sm" id="eDrv">Na Dysk</button>':""}<button class="sm" id="eDel">Usuń dzień</button>`}</div><ul class="tl" id="tl"></ul></div>`;
   h+=callsCard(A);
@@ -877,7 +883,7 @@ async function show(k,keepView){
   $("cCalls").onchange=e=>{SHOWCALLS=e.target.checked;try{localStorage.setItem("osczasu-calls",SHOWCALLS?"1":"0");}catch(x){}show(cur,true);};
   if(PERIOD)bindPeriodBanner();
   initMap();if(mv&&MAP){MAP.setView(mv.c,mv.z);_kb=true;}drawTrack();drawChart(!!mv);buildTimeline(d);setupPlay();bindCalls();if(mv)window.scrollTo(0,sy);
-  if(!PERIOD){fillTileLast(k,tok,dw);renderOD(k,A,tok).catch(e=>{const c=$("odCard");if(c)c.innerHTML=`<p class="note">Oś dnia: błąd – ${esc(e.message)}</p>`;}).then(()=>renderWeek(k,tok)).catch(e=>{const c=$("wkCard");if(c)c.innerHTML=`<p class="note">Tydzień: błąd – ${esc(e.message)}</p>`;});drawAlarms(k,tok).catch(()=>{});}
+  if(!PERIOD){fillTileLast(k,tok,dw);renderOD(k,A,tok).catch(e=>{const c=$("odCard");if(c)c.innerHTML=`<p class="note">Oś dnia: błąd – ${esc(e.message)}</p>`;}).then(()=>{try{renderDay(k);}catch(e){}return renderWeek(k,tok);}).catch(e=>{const c=$("wkCard");if(c)c.innerHTML=`<p class="note">Tydzień: błąd – ${esc(e.message)}</p>`;});drawAlarms(k,tok).catch(()=>{});}
   $("eRap").onclick=()=>dayReport(k);if($("eCsv"))$("eCsv").onclick=()=>exportCSV(k,false);if($("eGpx"))$("eGpx").onclick=()=>exportGPX(k,false);if($("eDrv"))$("eDrv").onclick=async()=>{try{await exportCSV(k,true);await exportGPX(k,true);}catch(e){msg("Dysk: "+e.message,true);}};if($("eDel"))$("eDel").onclick=()=>askDelete(k);
 }
 function initMap(){
@@ -1096,11 +1102,17 @@ function setupPlay(){
   const {P}=curA;if(P.length<2)return;const t0=P[0].t,t1=P[P.length-1].t;const rng=$("pRng");let playing=false,last=0,tt=t0;
   const at=t=>{let lo=0,hi=P.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(P[m].t<=t)lo=m;else hi=m;}const a=P[lo],b=P[hi];const f=b.t>a.t?Math.min(1,Math.max(0,(t-a.t)/(b.t-a.t))):0;
     return {lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f,v:a.v+(b.v-a.v)*f,gap:b.t-a.t>15000};};
-  const upd=()=>{const p=at(tt);$("pInfo").textContent=fmtTs(tt)+" · "+(p.gap?"brak pomiaru":fmtV(p.v));rng.value=Math.round((tt-t0)/(t1-t0)*1000);
+  const upd=()=>{const p=at(tt);$("pInfo").textContent=fmtTs(tt)+" · "+(p.gap?"brak pomiaru":fmtV(p.v));if(!rng.__drg)rng.value=Math.round((tt-t0)/(t1-t0)*1000);
     if(MAP){if(!PLAYM)PLAYM=L.circleMarker([p.lat,p.lon],{radius:9,color:"#000",weight:3,fillColor:"#fff",fillOpacity:1}).addTo(MAP);else PLAYM.setLatLng([p.lat,p.lon]);}};
   /* kropka odtwarzania zawsze na środku mapy – przesuwa się mapa */
   let zin=false;const center=()=>{if(MAP&&PLAYM){const z=zin?MAP.getZoom():Math.max(MAP.getZoom(),16);zin=true;MAP.setView(PLAYM.getLatLng(),z,{animate:false});}};
-  PLAYM=null;rng.oninput=()=>{tt=t0+(t1-t0)*rng.value/1000;upd();center();};
+  PLAYM=null;let drg=null;
+  rng.addEventListener("pointerdown",()=>{drg={v:+rng.value,t:tt};rng.__drg=true;});
+  const endDrg=()=>{drg=null;rng.__drg=false;};rng.addEventListener("pointerup",endDrg);rng.addEventListener("pointercancel",endDrg);rng.addEventListener("change",endDrg);
+  rng.oninput=()=>{const sp=+$("pSpd").value;
+    if(drg&&sp<300){/* ×10: cały suwak = 1 h, ×30 = 3 h, ×60 = 6 h, ×300 = cały dzień */const span=Math.min(t1-t0,sp*6*60e3);tt=Math.max(t0,Math.min(t1,drg.t+(rng.value-drg.v)/1000*span));}
+    else tt=t0+(t1-t0)*rng.value/1000;
+    upd();center();};
   window.__seek=t=>{if(playing)return;tt=t;upd();center();};
   const loop=ts=>{if(!playing)return;const dt=last?ts-last:0;last=ts;tt+=dt*(+$("pSpd").value);if(tt>=t1){tt=t1;playing=false;$("pBtn").textContent="▶";}
     upd();center();if(playing)requestAnimationFrame(loop);};
@@ -1556,7 +1568,7 @@ function calendarHTML(m){
 /* ================= aplikacja (PWA) ================= */
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{});}
 (async()=>{await initStore();driveUI();
-  setTimeout(eivBanner,500);
+  setTimeout(eivBanner,500);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
   if(proxyFromHash())return;
   if((driveReady()||proxyOk())&&D.syncAuto&&(tokOk()||proxyOk()))driveSync(false);})();
 setInterval(driveUI,60000);
@@ -1832,14 +1844,14 @@ async function drawAlarms(k,tok){const ev=(await phDay(k)).filter(e=>e.ty==="ala
 /* ---------- budowa pasów ---------- */
 const ODL=[
   {id:"ruch",ic:"🧭",n:"Ruch (GPS)"},{id:"miejsca",ic:"📍",n:"Miejsca"},{id:"akt",ic:"🏃",n:"Aktywność"},
-  {id:"kroki",ic:"👣",n:"Kroki"},{id:"ekran",ic:"📱",n:"Ekran"},{id:"apki",ic:"🧩",n:"Aplikacje"},
+  {id:"kroki",ic:"👣",n:"Kroki"},{id:"ekran",ic:"📱",n:"Telefon"},
   {id:"tel",ic:"☎️",n:"Rozmowy"},{id:"foto",ic:"📷",n:"Zdjęcia"},{id:"alarm",ic:"🚒",n:"Alarmy OSP"},
-  {id:"tetno",ic:"❤️",n:"Tętno"},{id:"kcal",ic:"🔥",n:"Kalorie"},{id:"trening",ic:"🏋️",n:"Treningi"},{id:"spo2",ic:"🫁",n:"SpO₂ / HRV"},
+  {id:"tetno",ic:"❤️",n:"Tętno"},{id:"trening",ic:"🏋️",n:"Treningi"},{id:"spo2",ic:"🫁",n:"SpO₂ / HRV"},
   {id:"bat",ic:"🔋",n:"Bateria"},{id:"sen",ic:"🌙",n:"Sen"},{id:"szarp",ic:"💥",n:"Szarpnięcia"},
   {id:"prs",ic:"🧪",n:"Ciśnienie"},{id:"temp",ic:"🌡️",n:"Temperatura"},{id:"opad",ic:"🌧️",n:"Opady"}];
 let ODS={};try{ODS=JSON.parse(localStorage.getItem("osczasu-od")||"{}");}catch(e){}
 const odOn=id=>ODS[id]!==false;const odSave=()=>{try{localStorage.setItem("osczasu-od",JSON.stringify(ODS));}catch(e){}};
-let ODZ=Math.max(1,Math.min(96,+(localStorage.getItem("osczasu-odz")||1)||1));
+let ODZ=Math.max(1,Math.min(288,+(localStorage.getItem("osczasu-odz")||1)||1));
 const ACTC={auto:"drive",pieszo:"walk",bieg:"run",rower:"bike"};
 const ACTI={auto:"🚗",pieszo:"🚶",bieg:"🏃",rower:"🚲",bezruch:"⏸"};
 const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h%360;};
@@ -1870,7 +1882,10 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
   const INFO=[];const info=(html)=>{INFO.push(html);return INFO.length-1;};
   const lanes=[];const has=ev.length>0;const GS=evPrev.concat(ev).filter(e=>e.ty==="gsen"&&e.e>t0&&e.t<t1);
   const SL=GS.length?GS.map(g=>({a:g.t,b:g.e,ca:Math.max(g.t,t0),cb:Math.min(g.e,t1),w:1,st:g.st||[]})):sleepEst(evPrev.concat(ev),segs,t0,t1);
-  const bar=(a,b,yy,h,col,i,txt,cls)=>{const x=X(a),w=Math.max(2,X(b)-x);return `<g class="odi ${cls||""}" data-i="${i}"><rect x="${x.toFixed(1)}" y="${yy}" width="${w.toFixed(1)}" height="${h}" rx="4" fill="${col}"/>${txt&&w>34?`<text x="${(x+4).toFixed(1)}" y="${yy+h/2+4}" class="odt">${esc(txt).slice(0,Math.floor(w/6.5))}</text>`:""}</g>`;};
+  {const APP=evPrev.concat(ev).filter(e=>e.ty==="app");for(const x of SL){const w=[];for(const e of APP){const a=Math.max(e.t,x.a),b=Math.min(e.e,x.b);if(b-a>=60e3)w.push([a,b]);}
+    w.sort((p,q)=>p[0]-q[0]);const m=[];for(const iv of w){const l=m[m.length-1];if(l&&iv[0]-l[1]<3*60e3)l[1]=Math.max(l[1],iv[1]);else m.push(iv.slice());}x.wake=m;x.wakeT=m.reduce((s,[a,b])=>s+b-a,0);}}
+  const inSleep=(a,b)=>SL.reduce((s,z)=>s+Math.max(0,Math.min(b,z.b)-Math.max(a,z.a)),0);
+  const bar=(a,b,yy,h,col,i,txt,cls)=>{const x=X(a),w=Math.max(2,X(b)-x);return `<g class="odi ${cls||""}" data-i="${i}"><rect x="${x.toFixed(1)}" y="${yy}" width="${w.toFixed(1)}" height="${h}" rx="4" fill="${col}"/>${txt&&w>20?`<text x="${(x+3).toFixed(1)}" y="${yy+h/2+3.5}" class="odt">${esc(txt).slice(0,Math.max(2,Math.floor((w-4)/5.2)))}</text>`:""}</g>`;};
   const sym=(t,yy,s,i,cls)=>`<g class="odi ${cls||""}" data-i="${i}"><circle cx="${X(t).toFixed(1)}" cy="9" r="7.5" class="odc"/><text x="${X(t).toFixed(1)}" y="12.5" text-anchor="middle" class="ods">${s}</text></g>`;
   const MISS=[];const LN=(id,h,svg,extra)=>{if(!odOn(id))return;if(svg==null||svg===""){MISS.push(id);return;}lanes.push({id,h,svg,extra});};
   /* ruch */
@@ -1886,24 +1901,22 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
   /* kroki – słupki godzinowe */
   {const gst=ev.filter(e=>e.ty==="gstp"&&e.t>=t0&&e.t<t1);const st=gst.length?gst:ev.filter(e=>e.ty==="stp");const pv=evPrev.filter(e=>e.ty==="stp").pop();let prev=pv?pv.n:null;const hr=new Array(24).fill(0);
     if(gst.length)for(const e of gst)hr[new Date(e.t).getHours()]+=e.n;
-    else for(const e of st){if(prev!=null){const dlt=e.n>=prev?e.n-prev:e.n;const h=new Date(e.t).getHours();if(dlt<20000)hr[h]+=dlt;}prev=e.n;}
+    else for(const e of st){if(prev!=null){const dlt=e.n>=prev?e.n-prev:e.n;const h=new Date(e.t).getHours();if(dlt<20000&&!inSleep(e.t-10*60e3,e.t))hr[h]+=dlt;}prev=e.n;}
+    for(let h=0;h<24;h++)if(hr[h]<15)hr[h]=0;
     const tot=hr.reduce((a,b)=>a+b,0),mx=Math.max(1,...hr);let s="";
-    hr.forEach((v,h)=>{if(!v)return;const a=t0+h*3600e3,hh=Math.max(2,18*v/mx);s+=`<g class="odi odb" data-i="${info(`<b>👣 ${nf0.format(v)} kroków</b> w godz. ${h}:00–${h+1}:00`)}"><rect x="${(X(a)+1).toFixed(1)}" y="${20-hh}" width="${Math.max(2,X(a+3600e3)-X(a)-2).toFixed(1)}" height="${hh}" rx="2" fill="#20c997"/></g>`;});
+    hr.forEach((v,h)=>{if(!v)return;const a=t0+h*3600e3,hh=Math.max(3,16*v/mx),w=Math.max(2,X(a+3600e3)-X(a)-2);s+=`<g class="odi odb" data-i="${info(`<b>👣 ${nf0.format(v)} kroków</b> w godz. ${h}:00–${h+1}:00${gst.length?" (zegarek)":" (telefon)"}`)}"><rect x="${(X(a)+1).toFixed(1)}" y="${20-hh}" width="${w.toFixed(1)}" height="${hh}" rx="2" fill="#20c997"/>${w>40?`<text x="${(X(a)+w/2).toFixed(1)}" y="${Math.max(8,19-hh)}" text-anchor="middle" class="odax">${nf0.format(v)}</text>`:""}</g>`;});
     LN("kroki",22,st.length?s:null,tot?nf0.format(tot):"");}
-  /* ekran */
+  /* telefon: ekran (górny cienki pasek) + aplikacje z nazwami */
   {const iv=intervals(ev.filter(e=>e.ty==="scr"),e=>e.v>0,e=>e.v===0,t0,t1);const tot=iv.reduce((s,[a,b])=>s+b-a,0);
-    LN("ekran",14,iv.length?iv.map(([a,b])=>bar(a,b,2,10,"#845ef7",info(`<b>📱 Ekran włączony</b> ${fmtT(a)}–${fmtT(b)} · ${fmtDur((b-a)/1000)}`))).join(""):null,tot?fmtDur(tot/1000):"");}
-  /* aplikacje */
-  {const ap=ev.filter(e=>e.ty==="app");const sum={};
+    const ap=ev.filter(e=>e.ty==="app"&&e.e>t0&&e.t<t1);const sum={};
     for(const e of ap){const a=Math.max(e.t,t0),b=Math.min(e.e||e.t,t1);sum[e.n||e.p]=(sum[e.n||e.p]||0)+(b-a);}
-    let s="";
+    let s=iv.map(([a,b])=>bar(a,b,1,4,"#845ef7",info(`<b>📱 Ekran włączony ${fmtT(a)}–${fmtT(b)}</b> · ${fmtDur((b-a)/1000)}<br>${appsTxtL(ap,a,b)}`))).join("");
     if(ODZ<3){const gs=[];for(const e of ap){const g=gs[gs.length-1];if(g&&e.t-g.b<3*60e3){g.b=Math.max(g.b,e.e);g.l.push(e);}else gs.push({a:e.t,b:e.e,l:[e]});}
-      s=gs.map(g=>{const m={};for(const e of g.l)m[e.n||e.p]=(m[e.n||e.p]||0)+(e.e-e.t);const L=Object.entries(m).sort((x,y)=>y[1]-x[1]);
-        return bar(Math.max(g.a,t0),Math.min(g.b,t1),2,12,L.length>1?"#d6336c":`hsl(${hue(g.l[0].p)},62%,52%)`,info(`<b>📱 Używanie telefonu ${fmtT(g.a)}–${fmtT(g.b)}</b> · ${fmtDur((g.b-g.a)/1000)}<br>${L.map(([n,v])=>`🧩 ${esc(n)} ${fmtDur(v/1000)}`).join("<br>")}<br><span class="note">Przybliż, aby zobaczyć każdą aplikację osobno.</span>`),L.length>1?L.length+" apl.":L[0][0],"odg");}).join("");}
-    else s=ap.map(e=>{const a=Math.max(e.t,t0),b=Math.min(e.e||e.t,t1);
-      return bar(a,b,2,12,`hsl(${hue(e.p)},62%,52%)`,info(`<b>🧩 ${esc(e.n||e.p)}</b><br>${fmtTs(e.t)}–${fmtTs(e.e)} · ${fmtDur(((e.e||e.t)-e.t)/1000)}`),e.n||e.p,"odg");}).join("");
+      s+=gs.map(g=>{const m={};for(const e of g.l)m[e.n||e.p]=(m[e.n||e.p]||0)+(e.e-e.t);const L=Object.entries(m).sort((x,y)=>y[1]-x[1]);
+        return bar(Math.max(g.a,t0),Math.min(g.b,t1),7,13,L.length>1?"#d6336c":`hsl(${hue(g.l[0].p)},62%,48%)`,info(`<b>📱 Telefon ${fmtT(g.a)}–${fmtT(g.b)}</b> · ${fmtDur((g.b-g.a)/1000)}<br>${L.map(([n,v])=>`🧩 ${esc(n)} ${fmtDur(v/1000)}`).join("<br>")}<br><span class="note">Przybliż, aby zobaczyć każdą aplikację osobno.</span>`),L.length>1?L[0][0]+" +"+(L.length-1):L[0][0],"odg");}).join("");}
+    else s+=ap.map(e=>bar(Math.max(e.t,t0),Math.min(e.e,t1),7,13,`hsl(${hue(e.p)},62%,48%)`,info(`<b>🧩 ${esc(e.n||e.p)}</b><br>${fmtTs(e.t)}–${fmtTs(e.e)} · ${fmtDur((e.e-e.t)/1000)}`),e.n||e.p,"odg")).join("");
     const top=Object.entries(sum).sort((a,b)=>b[1]-a[1]).slice(0,8);
-    LN("apki",16,ap.length?s:null,"",top.length?`<div class="odtop">${top.map(([n,v])=>`<span class="odchip" style="border-color:hsl(${hue((ap.find(e=>(e.n||e.p)===n)||{}).p)},62%,52%)">${esc(n)} <b>${fmtDur(v/1000)}</b></span>`).join("")}</div>`:"");}
+    LN("ekran",22,(iv.length||ap.length)?s:null,tot?fmtDur(tot/1000):"",top.length?`<div class="odtop">${top.map(([n,v])=>`<span class="odchip" style="border-color:hsl(${hue((ap.find(e=>(e.n||e.p)===n)||{}).p)},62%,48%)">${esc(n)} <b>${fmtDur(v/1000)}</b></span>`).join("")}</div>`:"");}
   /* rozmowy */
   {const cs=(typeof CALLS!=="undefined"?CALLS:[]).filter(c=>c.t>=t0&&c.t<t1);
     const one=c=>`<b>☎ ${esc(c.nm||c.n||"nieznany numer")}</b> · ${CALLN[c.ty]||""} ${fmtT(c.t)}${c.d>0?" · "+fmtDur(c.d):""}`;
@@ -1913,7 +1926,7 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
   /* zdjęcia */
   {const fs=ev.filter(e=>e.ty==="foto");LN("foto",18,fs.length?fs.map(f=>sym(f.t,15,"📷",info(`<b>📷 Zdjęcie</b> ${fmtTs(f.t)}${f.lat?` · <a href="#" data-fly="${f.lat},${f.lon}">pokaż na mapie</a>`:""}<div class="odph" data-ph="${esc(f.f)}">wczytywanie miniatury…</div>`),"odp")).join(""):null,fs.length?fs.length+"":"");}
   /* alarmy */
-  {const al=ev.filter(e=>e.ty==="alarm");LN("alarm",18,al.length?al.map(a=>sym(a.t,15,"🚒",info(`<b>🚒 Alarm OSP ${fmtTs(a.t)}</b><br>${esc(alarmText(a))}${a.odbior&&a.odbior-a.t>60e3?`<br><span class="note">telefon pokazał powiadomienie o ${fmtTs(a.odbior)} (opóźnienie ${fmtDur((a.odbior-a.t)/1000)})</span>`:""}`),"odp oda")).join(""):null,al.length?al.length+"":"");}
+  {const al=ev.filter(e=>e.ty==="alarm");LN("alarm",18,al.length?al.map(a=>sym(a.t,15,"🚒",info(`<b>🚒 Alarm OSP ${fmtTs(a.t)}</b><span data-alp="${a.t}"></span><br>${esc(alarmText(a))}${a.odbior&&a.odbior-a.t>60e3?`<br><span class="note">telefon pokazał powiadomienie o ${fmtTs(a.odbior)} (opóźnienie ${fmtDur((a.odbior-a.t)/1000)})</span>`:""}`),"odp oda")).join(""):null,al.length?al.length+"":"");}
   /* tętno z zegarka */
   {const hr=ev.filter(e=>e.ty==="hr"&&e.t>=t0&&e.t<t1);const rh=evPrev.concat(ev).filter(e=>e.ty==="rhr"&&e.t<t1).pop();let s=null,ex="";
     if(hr.length>1){const v=hr.map(e=>e.bpm),mn=Math.min(...v),mx=Math.max(...hr.map(e=>e.mx||e.bpm)),rg=Math.max(10,mx-mn);const Y=x=>26-((x-mn)/rg)*23;
@@ -1922,8 +1935,6 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
         hr.filter((e,i)=>i%6===0).map(e=>`<g class="odi" data-i="${info(`<b>❤️ ${e.bpm} uderzeń/min</b> o ${fmtT(e.t)} (średnio z 5 min${e.mx?`, od ${e.mn} do ${e.mx}`:""})`)}"><circle cx="${X(e.t).toFixed(1)}" cy="${Y(e.bpm).toFixed(1)}" r="5" fill="transparent"/></g>`).join("");
       ex=`${mn}–${mx}`+(rh?` · sp. ${rh.bpm}`:"");}
     LN("tetno",28,s,ex);}
-  {const kc=ev.filter(e=>e.ty==="kcal"&&e.t>=t0&&e.t<t1);const tot=kc.reduce((a,e)=>a+e.n,0);const mx=Math.max(1,...kc.map(e=>e.n));
-    LN("kcal",18,kc.length?kc.map(e=>`<g class="odi odb" data-i="${info(`<b>🔥 ${nf0.format(e.n)} kcal</b> w godz. ${fmtT(e.t)}–${fmtT(e.t+36e5)}`)}"><rect x="${(X(e.t)+1).toFixed(1)}" y="${16-Math.max(1,14*e.n/mx)}" width="${Math.max(2,X(e.t+36e5)-X(e.t)-2).toFixed(1)}" height="${Math.max(1,14*e.n/mx)}" rx="2" fill="#fd7e14"/></g>`).join(""):null,tot?nf0.format(tot)+" kcal":"");}
   {const tr=evPrev.concat(ev).filter(e=>e.ty==="trening"&&e.e>t0&&e.t<t1);
     LN("trening",16,tr.length?tr.map(e=>bar(Math.max(e.t,t0),Math.min(e.e,t1),2,12,"#f76707",info(`<b>🏋️ Trening${e.ti?": "+esc(e.ti):""}</b> ${fmtT(e.t)}–${fmtT(e.e)} · ${fmtDur((e.e-e.t)/1000)}<br><span class="note">z zegarka (Health Connect)</span>`),"🏋️ "+(e.ti||"trening"),"odg")).join(""):null);}
   {const sp=ev.filter(e=>(e.ty==="spo2"||e.ty==="hrv"||e.ty==="odd")&&e.t>=t0&&e.t<t1);
@@ -1948,7 +1959,8 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
         const inf=info(`<b>😴 Sen z zegarka</b> ${fmtT(x.a)}–${fmtT(x.b)} · ${fmtDur((x.b-x.a)/1000)}<br>${Object.entries(tot).map(([k2,v])=>`<span style="color:${STC[k2]}">■</span> ${STN2[k2]||k2} ${fmtDur(v/1000)}`).join(" · ")}`);
         if(x.st&&x.st.length)for(const [a,b,k2] of x.st){if(b<=t0||a>=t1)continue;const yy=k2==5?10:k2==6?6:k2==4?8:2;s+=bar(Math.max(a,t0),Math.min(b,t1),yy,k2==5?6:k2==4?6:k2==6?6:4,STC[k2]||"#4c6ef5",inf);}
         else s+=bar(x.ca,x.cb,2,12,"#364fc7",inf,"😴 sen","odg");}
-      LN("sen",16,s,fmtDur(sl.reduce((a,x)=>a+x.b-x.a,0)/1000)+" ⌚");}
+      for(const x of sl)for(const [a,b] of (x.wake||[]))s+=bar(Math.max(a,t0),Math.min(b,t1),0,16,"#ffa94d",info(`<b>📱 Czuwanie z telefonem</b> ${fmtT(a)}–${fmtT(b)} · ${fmtDur((b-a)/1000)}<br><span class="note">W tym czasie zegarek liczył sen, ale używałeś telefonu.</span>`),"📱","odg");
+      LN("sen",16,s,fmtDur(sl.reduce((a,x)=>a+x.b-x.a-(x.wakeT||0),0)/1000)+" ⌚");}
     else LN("sen",16,sl.length?sl.map(x=>bar(x.ca,x.cb,2,12,"#364fc7",info(`<b>🌙 Sen (szacunek)</b> ${dateKey(x.a)!==k?"(od poprzedniego dnia) ":""}${fmtT(x.a)}–${fmtT(x.b)} · ${fmtDur((x.b-x.a)/1000)}<br><span class="note">Na podstawie wyłączonego ekranu, braku użycia aplikacji i braku ruchu. To szacunek, nie pomiar.</span>`),"🌙 sen","odg")).join(""):(has?"":null),
       sl.length?fmtDur(sl.reduce((s,x)=>s+x.b-x.a,0)/1000):"");}
   /* szarpnięcia (akcelerometr) */
@@ -1987,7 +1999,7 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
   const svgHTML=`<svg width="${W}" height="${tot}" class="odsvg">${grid}<g>${body}</g>${nowSvg}<line id="odPhL" x1="0" y1="0" x2="0" y2="${tot-12}" class="odph" style="display:none"/></svg>`;
   const labHTML=`${labels}<div style="height:16px"></div>`;
   const bindLanes=sc=>sc.querySelectorAll(".odi").forEach(g=>g.addEventListener("click",async ev=>{ev.stopPropagation();if(sc.__noclick&&Date.now()-sc.__noclick<350)return;sc.querySelectorAll(".odsel").forEach(x=>x.classList.remove("odsel"));g.classList.add("odsel");
-    const I=$("odInfo");I.classList.remove("note");I.innerHTML=INFO[+g.dataset.i];
+    const I=$("odInfo");I.classList.remove("note");I.innerHTML=INFO[+g.dataset.i];odAlarmLinks(I);
     {const r=sc.querySelector("svg").getBoundingClientRect();const x=ev.clientX-r.left;lifeSet(t0+(x/W)*(t1-t0),false,true);}
     const ph=I.querySelector("[data-ph]");if(ph){try{const u=await photoUrl(ph.dataset.ph);ph.innerHTML=u?`<img src="${u}" alt="zdjęcie" class="odimg">`:"miniatura jeszcze nie wysłana z telefonu";}catch(e){ph.textContent="nie udało się wczytać miniatury";}}
     const fl=I.querySelector("[data-fly]");if(fl)fl.onclick=e=>{e.preventDefault();const [la,lo]=fl.dataset.fly.split(",").map(Number);if(MAP){MAP.setView([la,lo],16);$("mapCard").scrollIntoView({behavior:"smooth"});L_photo(la,lo);}};}));
@@ -2000,7 +2012,7 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
     <div id="odPick" class="odpick" style="display:none">${ODL.map(l=>`<label><input type="checkbox" data-l="${l.id}" ${odOn(l.id)?"checked":""}> ${l.ic} ${l.n}</label>`).join("")}</div>
     <div class="odwrap"><div class="odlabs">${labHTML}</div>
       <div class="odsc" id="odSc">${svgHTML}</div></div>
-    ${MISS.length?`<p class="note" style="margin:4px 0 0;font-size:11px">Bez danych tego dnia: ${MISS.map(id=>{const d=ODL.find(x=>x.id===id);return d.ic+" "+d.n;}).join(", ")}</p>`:""}<div id="odInfo" class="odinfo note">Dotknij kafelka, dymka, postaci lub paska, aby zobaczyć szczegóły.</div>${extras}
+    <div id="odInfo" class="odinfo note">Dotknij kafelka, dymka, postaci lub paska, aby zobaczyć szczegóły.</div>${extras}
     ${!has?`<p class="note" style="margin:6px 0 0">Pasy z telefonu (aktywność, kroki, ekran, aplikacje, zdjęcia, alarmy, bateria, sen, ciśnienie) wypełnią się, gdy aplikacja <b>Oś czasu-EIV</b> wyśle dane z tego dnia.</p>`:""}`;
   box.querySelectorAll("[data-zz]").forEach(b=>b.onclick=()=>{const z=+b.dataset.zz;odZoomTo(z<1?Math.max(1,ODZ/2):ODZ*2,LIFE?LIFE.tp:null);});odZoomBtns();
   $("odSync").onclick=()=>{if(typeof driveSync==="function"&&(driveReady()||proxyOk()))driveSync(true);};
@@ -2034,8 +2046,7 @@ async function renderOD(k,A,tok,opt){opt=opt||{};const lanesOnly=!!opt.lanesOnly
       {i:"🚲",n:"rower",k:"bike",v:fT(dur("bike")),c:"#7950f2",t:(segs.find(s=>s.c==="bike")||{}).t0},
       {i:"🚗",n:"auto",k:"drive",v:fT(dur("drive")),c:"#1c7ed6",t:first(b=>b.i==="🚗")},
       {i:"❤️",n:"tętno spocz.",k:"tetno",v:(()=>{const r=evPrev.concat(ev).filter(e=>e.ty==="rhr"&&e.t<t1).pop();return r?r.bpm+"":"—";})(),c:"#c92a2a"},
-      {i:"🔥",n:"kcal",k:"kcal",v:(()=>{const kc=ev.filter(e=>e.ty==="kcal"&&e.t>=t0&&e.t<t1);return kc.length?nf0.format(kc.reduce((a,e)=>a+e.n,0)):"—";})(),c:"#e8590c"},
-      {i:"🌙",n:"sen",k:"sen",v:SL.length?fT(SL.reduce((a,x)=>a+x.b-x.a,0)):"—",c:"#364fc7",t:SL.length?Math.max(t0,SL[0].a):null},
+      {i:"🌙",n:"sen",k:"sen",v:SL.length?fT(SL.reduce((a,x)=>a+x.b-x.a-(x.wakeT||0),0)):"—",c:"#364fc7",t:SL.length?Math.max(t0,SL[0].a):null},
       {i:"📱",n:"ekran",k:"ekran",v:scr.length?fT(scr.reduce((a,[p,q])=>a+q-p,0)):"—",c:"#ae3ec9"},
       {i:"🧩",n:"aplikacje",k:"apki",v:apT?fT(apT):"—",c:"#e64980",t:first(b=>b.i==="🧩")},
       {i:"☎️",n:"rozmowy",k:"tel",v:cs.length+"",c:"#2f9e44",t:first(b=>b.i==="☎")},
@@ -2069,7 +2080,7 @@ function eivLinkHTML(){if(!proxyOk())return `<p class="note">Aby połączyć apl
 /* ---------- powiększanie i przesuwanie pasów (dwa palce, kółko myszy z Ctrl, przyciski − +) ---------- */
 let ODCTX=null,ODBUSY=false,ODPEND=null,ODPROG=false,odzT=null;
 function odZoomBtns(){const z=$("odZl");if(z){const span=24*60/ODZ;z.textContent=span>=120?Math.round(span/60)+" h":Math.round(span)+" min";}}
-function odZoomTo(z,tA,ax){z=Math.max(1,Math.min(96,z));if(Math.abs(z-ODZ)<0.005)return;ODZ=z;
+function odZoomTo(z,tA,ax){z=Math.max(1,Math.min(288,z));if(Math.abs(z-ODZ)<0.005)return;ODZ=z;
   if(LIFE){LIFE.span=Math.max(10*60e3,Math.min(6*36e5,24*36e5/ODZ/4));}
   ODPEND={tA,ax};if(!ODBUSY)odRerender();}
 async function odRerender(){if(!ODCTX)return;ODBUSY=true;
@@ -2079,18 +2090,25 @@ async function odRerender(){if(!ODCTX)return;ODBUSY=true;
   finally{ODBUSY=false;}
   clearTimeout(odzT);odzT=setTimeout(()=>{try{localStorage.setItem("osczasu-odz",String(ODZ));}catch(e){}},600);}
 function odTimeAt(sc,px){return ODCTX.t0+(sc.scrollLeft+px)/sc.scrollWidth*(ODCTX.t1-ODCTX.t0);}
-function odGest(sc){const pts=new Map();let pinch=null,pan=null;
-  sc.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&e.button!==0)return;pts.set(e.pointerId,e.clientX);
-    if(pts.size===2){const [a,b]=[...pts.values()];const r=sc.getBoundingClientRect();const mid=(a+b)/2-r.left;pinch={d:Math.abs(a-b)||1,z:ODZ,mid,tA:odTimeAt(sc,mid)};pan=null;}
-    else pan={x:e.clientX,s:sc.scrollLeft,moved:false};});
-  sc.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e.clientX);
-    if(pinch&&pts.size>=2){const [a,b]=[...pts.values()];odZoomTo(pinch.z*(Math.abs(a-b)||1)/pinch.d,pinch.tA,pinch.mid);return;}
-    if(pan){const dx=e.clientX-pan.x;if(Math.abs(dx)>5)pan.moved=true;if(pan.moved)sc.scrollLeft=pan.s-dx;}});
-  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(pts.size===0){if(pan&&pan.moved)sc.__noclick=Date.now();pan=null;}};
-  sc.addEventListener("pointerup",up);sc.addEventListener("pointercancel",up);
+function odGest(sc){let pinch=null,md=null;
+  sc.addEventListener("touchstart",e=>{if(e.touches.length===2){const r=sc.getBoundingClientRect();const a=e.touches[0].clientX,b=e.touches[1].clientX;const mid=(a+b)/2-r.left;pinch={d:Math.abs(a-b)||1,z:ODZ,mid,tA:odTimeAt(sc,mid)};e.preventDefault();}},{passive:false});
+  sc.addEventListener("touchmove",e=>{if(pinch&&e.touches.length===2){e.preventDefault();const a=e.touches[0].clientX,b=e.touches[1].clientX;odZoomTo(pinch.z*(Math.abs(a-b)||1)/pinch.d,pinch.tA,pinch.mid);}},{passive:false});
+  sc.addEventListener("touchend",e=>{if(e.touches.length<2)pinch=null;});
+  /* mysz: przeciąganie */
+  sc.addEventListener("pointerdown",e=>{if(e.pointerType!=="mouse"||e.button!==0)return;md={x:e.clientX,s:sc.scrollLeft,m:false};});
+  sc.addEventListener("pointermove",e=>{if(!md)return;const dx=e.clientX-md.x;if(Math.abs(dx)>5)md.m=true;if(md.m)sc.scrollLeft=md.s-dx;});
+  const up=()=>{if(md&&md.m)sc.__noclick=Date.now();md=null;};sc.addEventListener("pointerup",up);sc.addEventListener("pointerleave",up);
   sc.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();const r=sc.getBoundingClientRect();const mid=e.clientX-r.left;odZoomTo(ODZ*(e.deltaY<0?1.25:0.8),odTimeAt(sc,mid),mid);}},{passive:false});
   sc.addEventListener("scroll",()=>{if(ODPROG||!LIFE||!ODCTX||ODZ<1.05)return;lifeSet(odTimeAt(sc,sc.clientWidth/2),false,true);});}
 function odFollow(t){const sc=$("odSc");if(!sc||!ODCTX||ODZ<1.05)return;const x=(t-ODCTX.t0)/(ODCTX.t1-ODCTX.t0)*sc.scrollWidth;ODPROG=true;sc.scrollLeft=Math.max(0,x-sc.clientWidth/2);clearTimeout(odFollow.t);odFollow.t=setTimeout(()=>ODPROG=false,60);}
+
+function appsTxtL(ap,a,b){const m={};for(const e of ap){const d=Math.min(b,e.e)-Math.max(a,e.t);if(d>0)m[e.n||e.p]=(m[e.n||e.p]||0)+d;}
+  const L=Object.entries(m).sort((x,y)=>y[1]-x[1]);return L.length?L.map(([n,v])=>`🧩 ${esc(n)} ${fmtDur(v/1000)}`).join("<br>"):'<span class="note">bez zapisanych aplikacji (np. tylko ekran blokady)</span>';}
+/* alarmy: link „pokaż na mapie” albo informacja, że miejsca nie ustalono */
+async function odAlarmLinks(el){for(const sp of el.querySelectorAll("[data-alp]")){const t=+sp.dataset.alp;const a=(LIFE?LIFE.ev:[]).find(e=>e.ty==="alarm"&&e.t===t);if(!a)continue;
+    sp.textContent=" · szukam miejsca…";const p=await alarmPlace(a);
+    if(!p){sp.innerHTML=` · <span class="note">miejsca nie ustalono (brak znanej miejscowości w treści)</span>`;continue;}
+    sp.innerHTML=` · <a href="#">🗺️ pokaż na mapie: ${esc(p.town)}</a>`;sp.querySelector("a").onclick=e=>{e.preventDefault();if(MAP&&window.L){MAP.setView([p.lat,p.lon],14);L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="alm">🚒</div>`,iconSize:[22,22],iconAnchor:[11,11]})}).addTo(MAP).bindPopup(`<b>Alarm ${fmtT(a.t)}</b><br>${esc(alarmText(a)).slice(0,300)}`).openPopup();$("mapCard").scrollIntoView({behavior:"smooth"});}};}}
 
 /* ================= SCENA DNIA – animowany podgląd: niebo, pora dnia, postać, zdarzenia, odtwarzanie ================= */
 function sunTimes(day,lat,lon){/* przybliżony wzór NOAA – wschód i zachód słońca (ms) */
@@ -2137,6 +2155,8 @@ function lifeHTML(){return `<div class="lfBox"><svg viewBox="0 0 360 200" class=
   <text x="12" y="22" class="lfClock" id="lfClock"></text><text x="12" y="38" class="lfSt" id="lfSt"></text>
   <text x="348" y="22" text-anchor="end" class="lfSt" id="lfWxT"></text><text x="12" y="194" class="lfHud" id="lfHud"></text><rect id="lfFog" width="360" height="200" class="lfFog" style="display:none"/></svg>
   <button class="lfPlay" id="lfPlay" title="Odtwórz dzień">▶</button></div>
+  <div class="lfPl" id="lfPl">&nbsp;</div>
+  <svg viewBox="0 0 360 30" class="lfStrip" id="lfStrip"></svg>
   <div class="lfTiles" id="lfTiles"></div>`;}
 function lifeInit(D){LIFE=D;const svg=$("lfSvg");if(!svg)return;
   D.sun=sunTimes(D.k,D.lat,D.lon);
@@ -2167,10 +2187,33 @@ function lifeInit(D){LIFE=D;const svg=$("lfSvg");if(!svg)return;
   $("lfPlay").onclick=()=>{if(D.timer){lifeStop();return;}if(D.tp>=D.tEnd-60e3)D.tp=D.t0;$("lfPlay").textContent="⏸";
     let last=performance.now();const step=now=>{if(!LIFE||LIFE!==D||!D.timer)return;const dt=now-last;last=now;lifeSet(D.tp+dt*120);/* 1 s = 2 min */
       if(D.tp>=D.tEnd){lifeStop();return;}D.timer=requestAnimationFrame(step);};D.timer=requestAnimationFrame(step);};
+  lifeStrip(D);
   lifeSet(D.tp,true);}
+const SX=(D,t)=>8+(t-D.t0)/(D.t1-D.t0)*344;
+function lifeStrip(D){const st=$("lfStrip");if(!st)return;let h="";
+  for(let i=0;i<=24;i+=3){const x=SX(D,D.t0+i*36e5);h+=`<line x1="${x}" y1="20" x2="${x}" y2="23" class="lsTk"/><text x="${x}" y="30" text-anchor="middle" class="lsT">${i}</text>`;}
+  h+=`<line x1="8" y1="14" x2="352" y2="14" class="lsAx"/>`;
+  for(const s of D.sleep)h+=`<rect x="${SX(D,Math.max(s.a,D.t0))}" y="11" width="${Math.max(1,SX(D,Math.min(s.b,D.t1))-SX(D,Math.max(s.a,D.t0)))}" height="6" rx="3" fill="#364fc7" opacity=".55"/>`;
+  for(const s of D.segs)if(s.c==="drive")h+=`<rect x="${SX(D,s.t0)}" y="12" width="${Math.max(1,SX(D,s.t1)-SX(D,s.t0))}" height="4" rx="2" fill="${ccol("drive")}"/>`;
+  D.dots=[];const add=(t,c,k,i)=>{D.dots.push({t,k,x:SX(D,t)});h+=`<circle cx="${SX(D,t).toFixed(1)}" cy="14" r="${k==="alarm"?4.5:3.5}" fill="${c}" stroke="#fff" stroke-width="1"/>`;};
+  for(const c of D.cs)add(c.t,"#2f9e44","tel");for(const e of D.ev){if(e.ty==="foto")add(e.t,"#1c7ed6","foto");if(e.ty==="alarm"&&e.t>=D.t0&&e.t<D.t1)add(e.t,"#e03131","alarm");}
+  h+=`<g id="lsPh"><line x1="0" y1="3" x2="0" y2="25" class="lsPh"/><circle cx="0" cy="14" r="3" class="lsPhC"/></g>`;
+  st.innerHTML=h;
+  let down=false;const at=e=>{const r=st.getBoundingClientRect();return (e.clientX-r.left)/r.width*360;};
+  st.onpointerdown=e=>{down=true;st.setPointerCapture(e.pointerId);lifeStop();lifeSet(D.t0+(at(e)-8)/344*(D.t1-D.t0),false);};
+  st.onpointermove=e=>{if(down)lifeSet(D.t0+(at(e)-8)/344*(D.t1-D.t0),false);};
+  st.onpointerup=e=>{down=false;const x=at(e);const d=D.dots.filter(q=>Math.abs(q.x-x)<9).sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
+    if(d){lifeSet(d.t,true);showDetail(d.k==="alarm"?"alarm":d.k==="foto"?"foto":"tel",d.t);}};}
+function lifePlace(D,t){const s=D.segs.find(s=>t>=s.t0&&t<s.t1);if(!s)return "brak danych o położeniu";
+  const town=(la,lo)=>{const g=GEO.get(gkey(la,lo));return g&&g.town?g.town:"";};
+  if(s.c==="stay"){const p=placeAt(s.lat,s.lon);const g=GEO.get(gkey(s.lat,s.lon));const tw=town(s.lat,s.lon);
+    return "📍 "+[tw,p?p.p.name:(g?addrTxt(g).replace(/, [^,]*$/,"").replace(" (bez numeru)",""):"")].filter(Boolean).join(" · ")+` · ${fmtT(s.t0)}–${fmtT(s.t1)}`;}
+  const prev=D.segs.filter(x=>x.c==="stay"&&x.t0<s.t0).pop(),next=D.segs.find(x=>x.c==="stay"&&x.t0>=s.t1-1000);
+  const a=prev?town(prev.lat,prev.lon):"",b=next?town(next.lat,next.lon):"";
+  return `${s.c==="drive"?"🚗 jazda":s.c==="walk"?"🚶 pieszo":"🧭 w drodze"}${a||b?": "+(a||"?")+" → "+(b||"?"):""} · ${fmtT(s.t0)}–${fmtT(s.t1)}`;}
 function lifeStop(){if(LIFE&&LIFE.timer){cancelAnimationFrame(LIFE.timer);LIFE.timer=null;}const b=$("lfPlay");if(b)b.textContent="▶";}
 function lifeState(D,t){
-  for(const s of D.sleep)if(t>=s.a&&t<s.b)return "sleep";
+  for(const s of D.sleep)if(t>=s.a&&t<s.b){if((s.wake||[]).some(([a,b])=>t>=a&&t<b))return "phone";return "sleep";}
   const g=D.segs.find(s=>t>=s.t0&&t<s.t1);
   if(g&&g.c!=="stay")return g.c==="drive"?"drive":g.c==="bike"?"bike":g.c==="run"?"run":"walk";
   const a=D.act.find(x=>t>=x.a&&t<x.b);if(a)return a.k;
@@ -2203,7 +2246,7 @@ function lifeSet(t,force,fromLanes){const D=LIFE;if(!D)return;t=Math.max(D.t0,Ma
   for(const b of D.bub){const x=X(b.t);if(x<-20||x>380)continue;let lv=0;while(seen.some(s=>s.lv===lv&&Math.abs(s.x-x)<26))lv++;seen.push({x,lv});
     const y=52-lv*24;const near=Math.abs(x-180)<14;D.bubPos.push({x,y,b});
     bb+=`<g class="lfB${near?" lfBn":""}" transform="translate(${x.toFixed(1)},${y})"><circle r="11" fill="${b.c}"/><text y="4" text-anchor="middle">${b.i}</text></g>`;}
-  svg.querySelector("#lfBub").innerHTML=bb;
+  svg.querySelector("#lfBub").innerHTML="";
   /* pogoda w tej godzinie: deszcz / śnieg */
   let wxT="",wxS="";if(D.wx&&D.wx.t){const i=D.wx.t.findIndex(x=>t>=x&&t<x+36e5);if(i>=0){const tp=D.wx.temp[i],pr=D.wx.pr[i];wxT=`${nf1.format(tp)} °C`;
       if(pr>0.05){const n=Math.min(40,8+Math.round(pr*25));const snow=tp<=0.5;
@@ -2214,14 +2257,20 @@ function lifeSet(t,force,fromLanes){const D=LIFE;if(!D)return;t=Math.max(D.t0,Ma
   {const i=D.wx&&D.wx.t?D.wx.t.findIndex(x=>t>=x&&t<x+36e5):-1;const wc=i>=0?D.wx.wc[i]:null;
     svg.querySelector(".lfClouds").setAttribute("class","lfClouds"+(wc!=null&&wc>=3?" lfOvc":wc!=null&&wc<=1?" lfClear":""));
     svg.querySelector("#lfFog").style.display=wc===45||wc===48?"":"none";}
-  {let b=null;for(const e of D.bat){if(e.t<=t)b=e;else break;}let st=0,prev=null;for(const e of D.stp){if(e.t>t)break;if(prev!=null)st+=e.n>=prev?e.n-prev:e.n;prev=e.n;}
+  {let b=null;for(const e of D.bat){if(e.t<=t)b=e;else break;}let st=0,prev=null;
+    const g=D.ev.filter(e=>e.ty==="gstp"&&e.t>=D.t0&&e.t<D.t1);
+    if(g.length){for(const e of g){if(e.t+36e5<=t)st+=e.n;else if(e.t<=t)st+=Math.round(e.n*(t-e.t)/36e5);}}
+    else for(const e of D.stp){if(e.t>t)break;if(prev!=null)st+=e.n>=prev?e.n-prev:e.n;prev=e.n;}
+    let pr=null;for(const e of D.ev){if(e.ty==="prs"){if(e.t<=t)pr=e;else break;}}if(pr&&t-pr.t>40*60e3)pr=null;
     let h=null;for(const e of (D.hr||[])){if(e.t<=t)h=e;else break;}if(h&&t-h.t>15*60e3)h=null;
-    svg.querySelector("#lfHud").textContent=[h?`❤️ ${h.bpm}`:"",b?`🔋 ${b.l}%${b.c>0?" ⚡":""}`:"",D.stp.length?`👣 ${nf0.format(st)}`:""].filter(Boolean).join("   ");}
+    svg.querySelector("#lfHud").textContent=[h?`❤️ ${h.bpm}`:"",(g.length||D.stp.length)?`👣 ${nf0.format(st)}`:"",b?`🔋 ${b.l}%${b.c>0?"⚡":""}`:"",pr?`${nf0.format(pr.hpa)} hPa`:""].filter(Boolean).join("  ·  ");}
   const pl=(()=>{const s=D.segs.find(s=>t>=s.t0&&t<s.t1&&s.c==="stay");const p=s&&placeAt(s.lat,s.lon);return p?" · "+p.p.name:"";})();
   svg.querySelector("#lfClock").textContent=fmtT(t);svg.querySelector("#lfSt").textContent=(st==="drive"?(of==="police"?"Jazda · radiowóz":of==="fire"?"Jazda · wóz strażacki":"Jazda"):st==="sleep"&&D.sleep[0]&&D.sleep[0].w?"Sen (zegarek)":STN[st])+pl;
   /* znacznik na mapie */
   if(window.L&&MAP&&D.P.length){let i=0,lo=0,hi=D.P.length-1;while(lo<hi){const m=(lo+hi)>>1;if(D.P[m].t<t)lo=m+1;else hi=m;}i=lo;const p=D.P[i];
     if(p&&Math.abs(p.t-t)<30*60e3){if(!D.mk)D.mk=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="lfMk"></div>`,iconSize:[16,16],iconAnchor:[8,8]}),zIndexOffset:900,interactive:false}).addTo(MAP);else D.mk.setLatLng([p.lat,p.lon]);}}
+  {const ph=$("lsPh");if(ph)ph.setAttribute("transform",`translate(${SX(D,t).toFixed(1)},0)`);
+    const pl=$("lfPl");if(pl)pl.textContent=lifePlace(D,t);}
   /* linia na pasach osi dnia */
   const ln=$("odPhL");if(ln&&D.W){const x=((t-D.t0)/(D.t1-D.t0))*D.W;ln.setAttribute("x1",x);ln.setAttribute("x2",x);ln.style.display="";}
   if(!fromLanes)odFollow(t);
@@ -2277,15 +2326,7 @@ function avatarSVG(st,outfit){const o=OUT[outfit]||OUT.casual;
 /* strój zależny od miejsca i alarmu */
 const isWorkPl=p=>{if(p&&p.p)p=p.p;if(!p||!p.name)return false;const t=tileOf(p);return t==="KP Korsze"||t==="KPP Kętrzyn"||p.kind==="Praca"||p.kind==="Służba"||/komisariat|kpp|policj/i.test(p.name);};
 const isOspPl=p=>{if(p&&p.p)p=p.p;return !!p&&!!p.name&&(p.kind==="OSP / remiza"||/remiza|osp\b|straż/i.test(p.name));};
-function outfitAt(D,t){
-  if(D.ev.some(e=>e.ty==="alarm"&&t>=e.t&&t<=e.t+3*36e5)){const s=D.segs.find(s=>t>=s.t0&&t<s.t1);
-    if(!s||s.c!=="stay"||isOspPl(placeAt(s.lat,s.lon))||!isWorkPl(placeAt(s.lat,s.lon)))return "fire";}
-  const stays=D.segs.filter(s=>s.c==="stay");const cur=stays.find(s=>t>=s.t0&&t<s.t1);
-  if(cur){const p=placeAt(cur.lat,cur.lon);if(isOspPl(p))return "fire";if(isWorkPl(p))return "police";return "casual";}
-  const prev=stays.filter(s=>s.t1<=t).pop(),next=stays.find(s=>s.t0>=t);
-  const wp=s=>s&&isWorkPl(placeAt(s.lat,s.lon));
-  if(wp(prev)&&wp(next))return "police";
-  return "casual";}
+function outfitAt(D,t){return "casual";}
 
 /* ================= SZCZEGÓŁY po dotknięciu kafelka / dymka / postaci ================= */
 const tr=(t,txt,sub)=>`<div class="dtR" data-t="${t}"><span class="dtT">${fmtT(t)}</span><span class="dtX">${txt}${sub?`<br><span class="note">${sub}</span>`:""}</span></div>`;
@@ -2308,7 +2349,7 @@ function lifeDetail(kind,t){const D=LIFE;if(!D)return "";const ev=D.ev;let h="";
       h+=`<div class="dtH">Po kolei</div>`+ev.filter(e=>e.ty==="app").map(e=>tr(e.t,`<b>${esc(e.n||e.p)}</b> ${fmtTs(e.t)}–${fmtTs(e.e)} · ${fmtDur((e.e-e.t)/1000)}`)).join("");break;}
   case "tel":h=`<b>☎️ Rozmowy – ${D.cs.length}</b>`+(D.cs.map(c=>tr(c.t,callTxt(c))).join("")||'<p class="note">brak</p>');break;
   case "foto":{const f=ev.filter(e=>e.ty==="foto");h=`<b>📷 Zdjęcia – ${f.length}</b><div class="dtG">${f.map(x=>`<div class="dtF" data-t="${x.t}"><div class="odph" data-ph="${esc(x.f)}">…</div><span>${fmtT(x.t)}</span></div>`).join("")}</div>`;break;}
-  case "alarm":h=`<b>🚒 Alarmy OSP</b>`+(ev.filter(e=>e.ty==="alarm").map(a=>tr(a.t,`<b>${fmtTs(a.t)}</b> ${esc(alarmText(a))}`,a.odbior&&a.odbior-a.t>60e3?`powiadomienie wyświetlone o ${fmtTs(a.odbior)}`:"")).join("")||'<p class="note">brak</p>');break;
+  case "alarm":h=`<b>🚒 Alarmy OSP</b>`+(ev.filter(e=>e.ty==="alarm").map(a=>tr(a.t,`<b>${fmtTs(a.t)}</b><span data-alp="${a.t}"></span> ${esc(alarmText(a))}`,a.odbior&&a.odbior-a.t>60e3?`powiadomienie wyświetlone o ${fmtTs(a.odbior)}`:"")).join("")||'<p class="note">brak</p>');break;
   case "lad":{const bt=D.bat;const iv=intervals(bt,e=>e.c>0,e=>e.c===0,D.t0,D.t1);const lv=x=>(bt.filter(e=>e.t<=x).pop()||{}).l;
       h=`<b>⚡ Ładowanie – ${iv.length} razy</b>`+(iv.map(([a,b])=>tr(a,`<b>${fmtT(a)}–${fmtT(b)}</b> · ${fmtDur((b-a)/1000)} · ${lv(a)??"?"}% → ${lv(b)??"?"}%`,
         (bt.find(e=>e.t>=a&&e.c>0)||{}).c===2?"przez USB":(bt.find(e=>e.t>=a&&e.c>0)||{}).c===4?"bezprzewodowo":"z ładowarki")).join("")||'<p class="note">brak</p>');break;}
@@ -2344,6 +2385,7 @@ function lifeDetail(kind,t){const D=LIFE;if(!D)return "";const ev=D.ev;let h="";
 function showDetail(kind,t){const I=$("odInfo");if(!I)return;I.classList.remove("note");I.innerHTML=lifeDetail(kind,t)||"";
   I.querySelectorAll("[data-t]").forEach(el=>el.onclick=()=>{lifeSet(+el.dataset.t,true);I.querySelectorAll(".dtOn").forEach(x=>x.classList.remove("dtOn"));el.classList.add("dtOn");
     const lb=$("lfSvg");if(lb)lb.scrollIntoView({behavior:"smooth",block:"center"});});
+  odAlarmLinks(I);
   I.querySelectorAll("[data-ph]").forEach(async ph=>{try{const u=await photoUrl(ph.dataset.ph);ph.innerHTML=u?`<img src="${u}" alt="">`:"📷";}catch(e){ph.textContent="📷";}});
   I.scrollIntoView({behavior:"smooth",block:"nearest"});}
 
@@ -2385,6 +2427,30 @@ async function renderWeek(k,tok){const box=$("wkCard");if(!box)return;const S=aw
     <p class="note" style="margin:4px 0 0">${m.ic} ${m.n}: razem <b>${wkFmt(num.length?sum:null,m.u)}</b> · średnio <b>${wkFmt(avg,m.u)}</b> dziennie${num.length<7?` · dane z ${num.length} z 7 dni`:""}. Dotknij słupka, aby otworzyć dzień.</p>`;
   box.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{WKSEL=b.dataset.m;try{localStorage.setItem("osczasu-wk",WKSEL);}catch(e){}renderWeek(k,renderTok);});
   box.querySelectorAll("[data-k]").forEach(g=>g.onclick=()=>{if(INDEX.days[g.dataset.k])show(g.dataset.k);});}
+/* ================= DZIEŃ GODZINA PO GODZINIE ================= */
+const DYM=[{id:"kroki",ic:"👣",n:"Kroki",c:"#12b886"},{id:"tetno",ic:"❤️",n:"Tętno",c:"#e03131"},{id:"tel",ic:"📱",n:"Telefon",c:"#845ef7"},
+  {id:"sen",ic:"🌙",n:"Sen",c:"#364fc7"},{id:"ruch",ic:"🚗",n:"Ruch",c:"#1c7ed6"}];
+let DYSEL=localStorage.getItem("osczasu-dy")||"kroki";
+function renderDay(k){const box=$("dyCard");const D=LIFE;if(!box||!D||D.k!==k)return;
+  const H=[...Array(24)].map((_,i)=>D.t0+i*36e5);const ov=(a,b,h)=>Math.max(0,Math.min(b,h+36e5)-Math.max(a,h));
+  const m=DYM.find(x=>x.id===DYSEL)||DYM[0];let v,unit,fmt;
+  if(m.id==="kroki"){const g=D.ev.filter(e=>e.ty==="gstp"&&e.t>=D.t0&&e.t<D.t1);v=H.map(h=>g.filter(e=>e.t>=h&&e.t<h+36e5).reduce((a,e)=>a+e.n,0));
+    if(!g.length){let pv=null;v=H.map(()=>0);for(const e of D.stp){if(pv!=null&&e.t>=D.t0&&e.t<D.t1){const d=e.n>=pv?e.n-pv:e.n;if(d<20000)v[new Date(e.t).getHours()]+=d;}pv=e.n;}}
+    v=v.map(x=>x<15?0:x);fmt=x=>nf0.format(x);unit="kroków";}
+  else if(m.id==="tetno"){v=H.map(h=>{const l=(D.hr||[]).filter(e=>e.t>=h&&e.t<h+36e5);return l.length?Math.round(l.reduce((a,e)=>a+e.bpm,0)/l.length):null;});fmt=x=>x==null?"—":x+"";unit="uderzeń/min (średnio)";}
+  else if(m.id==="tel"){v=H.map(h=>Math.round(D.scr.reduce((a,[p,q])=>a+ov(p,q,h),0)/60e3));fmt=x=>x+" min";unit="minut z włączonym ekranem";}
+  else if(m.id==="sen"){v=H.map(h=>Math.round(D.sleep.reduce((a,s)=>a+ov(s.a,s.b,h)-(s.wake||[]).reduce((w,[p,q])=>w+ov(p,q,h),0),0)/60e3));fmt=x=>x+" min";unit="minut snu";}
+  else {v=H.map(h=>Math.round(D.segs.filter(s=>s.c!=="stay").reduce((a,s)=>a+ov(s.t0,s.t1,h),0)/60e3));fmt=x=>x+" min";unit="minut w ruchu (auto, pieszo, rower)";}
+  const num=v.filter(x=>x!=null&&x>0);const mx=Math.max(1,...num);const sum=m.id==="tetno"?null:num.reduce((a,b)=>a+b,0);
+  const W=336,Hh=96,bw=W/24;
+  const bars=v.map((x,i)=>{const h=x?Math.max(2,(x/mx)*(Hh-26)):0;return `<g class="wkB" data-h="${i}" style="animation-delay:${i*0.015}s"><rect x="${i*bw+1}" y="${Hh-14-h}" width="${bw-2}" height="${Math.max(h,0.01)}" rx="2" fill="${m.c}"/><rect x="${i*bw}" y="0" width="${bw}" height="${Hh}" fill="transparent"/>${i%3===0?`<text x="${i*bw+bw/2}" y="${Hh-2}" text-anchor="middle" class="wkD">${i}</text>`:""}</g>`;}).join("");
+  const best=num.length?v.indexOf(Math.max(...num)):-1;
+  box.innerHTML=`<div class="row" style="margin-bottom:6px"><b class="grow">📊 Dzień godzina po godzinie</b></div>
+    <div class="wkM">${DYM.map(x=>`<button class="sm${x.id===m.id?" pri":""}" data-dm="${x.id}">${x.ic} ${x.n}</button>`).join("")}</div>
+    <svg viewBox="0 0 ${W} ${Hh}" class="wkSvg">${bars}</svg>
+    <p class="note" style="margin:4px 0 0" id="dyInf">${m.ic} ${num.length?(sum!=null?`razem <b>${fmt(sum)}</b> · `:"")+`najwięcej o <b>${best}:00</b> (${fmt(v[best])})`:"brak danych"}. Dotknij słupka, aby przejść do tej godziny.</p>`;
+  box.querySelectorAll("[data-dm]").forEach(b=>b.onclick=()=>{DYSEL=b.dataset.dm;try{localStorage.setItem("osczasu-dy",DYSEL);}catch(e){}renderDay(k);});
+  box.querySelectorAll("[data-h]").forEach(g=>g.onclick=()=>{const i=+g.dataset.h;$("dyInf").innerHTML=`${m.ic} ${i}:00–${i+1}:00 · <b>${fmt(v[i])}</b> ${unit}`;lifeSet(D.t0+i*36e5+30*60e3,true);});}
 
 </script>
 </body></html>
