@@ -209,6 +209,7 @@ a.btn{display:inline-block;text-decoration:none;color:inherit}a.btn.pri{color:#f
 .wkV{font:600 9px system-ui;fill:var(--fg)}.wkD{font:10px system-ui;fill:var(--mut)}.wkDs{fill:var(--acc);font-weight:700}.wkAvg{stroke:#fa5252;stroke-dasharray:4 3;stroke-width:1.2}
 .av0 .lfFig{stroke:none}.av0 .lfBlanket{fill:#748ffc}
 
+.lfPlR{display:flex;align-items:center;gap:6px}.lfPlR .lfPl{flex:1;min-width:0}.lfPlE{flex:none;font-size:12px;padding:3px 8px;border-radius:12px;margin-top:4px}
 .lfPl{font-size:12.5px;font-weight:600;padding:4px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lfStrip{display:block;width:100%;height:auto;margin:2px 0 4px;touch-action:pan-y;cursor:pointer}
 .lsAx{stroke:var(--line);stroke-width:2}.lsTk{stroke:var(--mut);stroke-width:1}.lsT{font:9px system-ui;fill:var(--mut)}
@@ -441,7 +442,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 22:00";
+const APPVER="5.12.2026 22:10";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -1221,12 +1222,13 @@ $("bPlaces").onclick=()=>{
   $("dlgBox").querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>editPlace(PLACES[+b.dataset.e]));
   $("dlgBox").querySelectorAll("[data-i]").forEach(b=>b.onclick=async()=>{const p=PLACES[+b.dataset.i];if(!confirm(`Usunąć miejsce „${p.name}”?`))return;PLACES.splice(+b.dataset.i,1);await savePlaces();$("bPlaces").onclick();if(cur)show(cur);});
 };
-function editPlace(p){
-  const t=p?tileOf(p):null;const pos=p?{lat:p.lat,lon:p.lon}:null;
+function editPlace(p,opt){opt=opt||{};
+  const t=p?tileOf(p):null;const pos=p?{lat:p.lat,lon:p.lon}:(opt.lat!=null?{lat:opt.lat,lon:opt.lon}:null);
+  const back=()=>{if(opt.back==="close")closeDlg();else $("bPlaces").onclick();};
   dlg(`<h2>${p?"Edycja miejsca":"Nowe miejsce"}</h2>
     <label class="f">Nazwa <input id="ePN" type="text" value="${esc(p?p.name:"")}" placeholder="np. KP Korsze, Remiza OSP Korsze, Działka"></label>
     <label class="f">Rodzaj <select id="ePK">${PKIND.map(x=>`<option ${p&&p.kind===x?"selected":""}>${x}</option>`).join("")}</select></label>
-    <label class="f">Promień (m) <input id="ePR" type="number" min="10" max="2000" value="${p?p.r:60}"></label>
+    <label class="f">Promień (m) <input id="ePR" type="number" min="10" max="2000" value="${p?p.r:(opt.r||60)}"></label>
     <label class="f"><span><input id="ePT" type="checkbox" ${t?"checked":""}> pokaż jako kafelek</span></label>
     <label class="f">Nazwa na kafelku <input id="ePTN" type="text" value="${esc(t||"")}" placeholder="np. KP Korsze"></label>
     <div class="card" style="margin:8px 0;padding:8px"><b>Położenie</b> <span id="ePPos" class="note">${pos?pos.lat.toFixed(6)+", "+pos.lon.toFixed(6):"nie wybrano"}</span>
@@ -1236,7 +1238,7 @@ function editPlace(p){
     <div class="row"><span class="grow"></span><button id="ePX">Anuluj</button><button id="ePOk" class="pri">Zapisz</button></div>`);
   const setPos=(la,lo,r)=>{P2={lat:la,lon:lo};$("ePPos").textContent=la.toFixed(6)+", "+lo.toFixed(6);if(r&&!p)$("ePR").value=r;};
   let P2=pos;
-  $("ePX").onclick=()=>$("bPlaces").onclick();
+  $("ePX").onclick=back;
   $("ePL").onclick=async()=>{if(LIVE&&LIVE.lat){setPos(LIVE.lat,LIVE.lon);return;}
     for(const d of Object.keys(INDEX.days).sort().reverse()){const x=await loadDay(d);const A=x&&analyzeDay(x);if(A&&A.P.length){const c=A.P[A.P.length-1];setPos(c.lat,c.lon);return;}}msg("Brak zapisanej pozycji.",true);};
   if($("ePC"))$("ePC").onclick=()=>{if(MAP){const c=MAP.getCenter();setPos(c.lat,c.lng);}};
@@ -1255,7 +1257,7 @@ function editPlace(p){
     if(!name){msg("Wpisz nazwę.",true);return;}if(!(r>0)){msg("Podaj promień.",true);return;}if(!P2){msg("Wybierz położenie.",true);return;}
     const tile=$("ePT").checked,tn=$("ePTN").value.trim();
     const o=p||{id:Date.now()};Object.assign(o,{name,kind,r,lat:P2.lat,lon:P2.lon,tile,tileName:tile?(tn||name):undefined});if(!p)PLACES.push(o);
-    await savePlaces();HSTAYS=null;$("bPlaces").onclick();if(cur)show(cur,true);};
+    await savePlaces();HSTAYS=null;back();if(cur)show(cur,true);msg("Zapisano miejsce „"+name+"”.");};
 }
 $("bSet").onclick=()=>{
   const f=(id,l,step,u)=>`<label class="f">${l} <span><input id="s_${id}" type="number" step="${step}" value="${S[id]}"> ${u}</span></label>`;
@@ -2190,7 +2192,7 @@ function lifeHTML(){return `<div class="lfBox"><svg viewBox="0 0 360 200" class=
   <text x="12" y="22" class="lfClock" id="lfClock"></text><text x="12" y="38" class="lfSt" id="lfSt"></text>
   <text x="348" y="22" text-anchor="end" class="lfSt" id="lfWxT"></text><text x="12" y="194" class="lfHud" id="lfHud"></text><rect id="lfFog" width="360" height="200" class="lfFog" style="display:none"/></svg>
   <button class="lfPlay" id="lfPlay" title="Odtwórz dzień">▶</button></div>
-  <div class="lfPl" id="lfPl">&nbsp;</div>
+  <div class="lfPlR"><div class="lfPl" id="lfPl">&nbsp;</div><button class="lfPlE" id="lfPlE" style="display:none"></button></div>
   <svg viewBox="0 0 360 30" class="lfStrip" id="lfStrip"></svg>
   <div class="lfTiles" id="lfTiles"></div>`;}
 function lifeInit(D){LIFE=D;const svg=$("lfSvg");if(!svg)return;
@@ -2246,6 +2248,10 @@ function lifePlace(D,t){const s=D.segs.find(s=>t>=s.t0&&t<s.t1);if(!s)return "br
   const prev=D.segs.filter(x=>x.c==="stay"&&x.t0<s.t0).pop(),next=D.segs.find(x=>x.c==="stay"&&x.t0>=s.t1-1000);
   const a=prev?town(prev.lat,prev.lon):"",b=next?town(next.lat,next.lon):"";
   return `${s.c==="drive"?"🚗 jazda":s.c==="walk"?"🚶 pieszo":"🧭 w drodze"}${a||b?": "+(a||"?")+" → "+(b||"?"):""} · ${fmtT(s.t0)}–${fmtT(s.t1)}`;}
+function lifePlBtn(D,t){const b=$("lfPlE");if(!b)return;const s=D.segs.find(s=>t>=s.t0&&t<s.t1);
+  if(!s||s.c!=="stay"){b.style.display="none";return;}const ex=placeAt(s.lat,s.lon);
+  b.style.display="";b.textContent=ex?"✏️ Edytuj":"✏️ Nazwij";b.title=ex?"Zmień nazwę, rodzaj (np. Praca) lub promień tego miejsca":"Zapisz to miejsce pod własną nazwą (np. Praca, Działka)";
+  b.onclick=()=>{lifeStop();editPlace(ex?ex.p:null,{lat:s.lat,lon:s.lon,r:Math.max(60,Math.round((s.spread||0)*3/10)*10),back:"close"});};}
 function lifeStop(){if(LIFE&&LIFE.timer){cancelAnimationFrame(LIFE.timer);LIFE.timer=null;}const b=$("lfPlay");if(b)b.textContent="▶";}
 function lifeState(D,t){
   for(const s of D.sleep)if(t>=s.a&&t<s.b){if((s.wake||[]).some(([a,b])=>t>=a&&t<b))return "phone";return "sleep";}
@@ -2305,7 +2311,7 @@ function lifeSet(t,force,fromLanes){const D=LIFE;if(!D)return;t=Math.max(D.t0,Ma
   if(window.L&&MAP&&D.P.length){let i=0,lo=0,hi=D.P.length-1;while(lo<hi){const m=(lo+hi)>>1;if(D.P[m].t<t)lo=m+1;else hi=m;}i=lo;const p=D.P[i];
     if(p&&Math.abs(p.t-t)<30*60e3){if(!D.mk)D.mk=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="lfMk"></div>`,iconSize:[16,16],iconAnchor:[8,8]}),zIndexOffset:900,interactive:false}).addTo(MAP);else D.mk.setLatLng([p.lat,p.lon]);}}
   {const ph=$("lsPh");if(ph)ph.setAttribute("transform",`translate(${SX(D,t).toFixed(1)},0)`);
-    const pl=$("lfPl");if(pl)pl.textContent=lifePlace(D,t);}
+    const pl=$("lfPl");if(pl)pl.textContent=lifePlace(D,t);lifePlBtn(D,t);}
   /* linia na pasach osi dnia */
   const ln=$("odPhL");if(ln&&D.W){const x=((t-D.t0)/(D.t1-D.t0))*D.W;ln.setAttribute("x1",x);ln.setAttribute("x2",x);ln.style.display="";}
   if(!fromLanes)odFollow(t);
