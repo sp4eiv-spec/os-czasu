@@ -443,7 +443,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 23:20";
+const APPVER="5.12.2026 23:40";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -882,7 +882,7 @@ async function show(k,keepView){
       <select id="cMode"><option value="speed">Kolor: prędkość</option><option value="type">Kolor: rodzaj ruchu</option></select></div>
     <div id="map"></div>
     <div class="play"><button id="pBtn" class="sm">▶</button><select id="pSpd"><option value="10">×10</option><option value="30" selected>×30</option><option value="60">×60</option><option value="300">×300</option></select>
-      <input id="pRng" type="range" min="0" max="1000" value="0"><span id="pInfo" class="note"></span></div>
+      <input id="pRng" type="range" min="0" max="1000" value="0"><span id="pInfo" class="note"></span><span id="pWin" class="note" style="margin-left:6px"></span></div>
     <div class="chHdr"><b>Prędkość${P.some(p=>p.hr!=null)?" i tętno":""}</b></div><div id="chart"></div>
     <div class="legend" id="legend"></div></div>`;
   if(!PERIOD)h+=`<div class="card" id="odCard"><p class="note">⏱ Oś dnia – wczytywanie…</p></div><div class="card" id="dyCard"></div><div class="card" id="wkCard"><p class="note">📅 Tydzień – liczenie…</p></div>`;
@@ -1115,17 +1115,26 @@ function setupPlay(){
   const {P}=curA;if(P.length<2)return;const t0=P[0].t,t1=P[P.length-1].t;const rng=$("pRng");let playing=false,last=0,tt=t0;
   const at=t=>{let lo=0,hi=P.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(P[m].t<=t)lo=m;else hi=m;}const a=P[lo],b=P[hi];const f=b.t>a.t?Math.min(1,Math.max(0,(t-a.t)/(b.t-a.t))):0;
     return {lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f,v:a.v+(b.v-a.v)*f,gap:b.t-a.t>15000};};
-  const upd=()=>{const p=at(tt);$("pInfo").textContent=fmtTs(tt)+" · "+(p.gap?"brak pomiaru":fmtV(p.v));if(!rng.__drg)rng.value=Math.round((tt-t0)/(t1-t0)*1000);
-    if(MAP){if(!PLAYM)PLAYM=L.circleMarker([p.lat,p.lon],{radius:9,color:"#000",weight:3,fillColor:"#fff",fillOpacity:1}).addTo(MAP);else PLAYM.setLatLng([p.lat,p.lon]);}};
+  let upd=()=>{};
   /* kropka odtwarzania zawsze na środku mapy – przesuwa się mapa */
   let zin=false;const center=()=>{if(MAP&&PLAYM){const z=zin?MAP.getZoom():Math.max(MAP.getZoom(),16);zin=true;MAP.setView(PLAYM.getLatLng(),z,{animate:false});}};
-  PLAYM=null;let drg=null;
-  rng.addEventListener("pointerdown",()=>{drg={v:+rng.value,t:tt};rng.__drg=true;});
-  const endDrg=()=>{drg=null;rng.__drg=false;};rng.addEventListener("pointerup",endDrg);rng.addEventListener("pointercancel",endDrg);rng.addEventListener("change",endDrg);
-  rng.oninput=()=>{const sp=+$("pSpd").value;
-    if(drg&&sp<300){/* ×10: cały suwak = 1 h, ×30 = 3 h, ×60 = 6 h, ×300 = cały dzień */const span=Math.min(t1-t0,sp*6*60e3);tt=Math.max(t0,Math.min(t1,drg.t+(rng.value-drg.v)/1000*span));}
-    else tt=t0+(t1-t0)*rng.value/1000;
-    upd();center();};
+  PLAYM=null;
+  /* ×10/×30/×60: suwak = powiększona oś (okno 1 h / 3 h / 6 h wokół bieżącego czasu), ×300: cały dzień */
+  const W=()=>{const sp=+$("pSpd").value;return sp>=300?0:Math.min(t1-t0,sp*6*60e3);};let cen=tt,drg=false,edgeT=null;
+  const win=()=>{const w=W(),e=$("pWin");if(!e)return;e.textContent=w?"okno "+fmtT(cen-w/2)+"–"+fmtT(cen+w/2):"cały dzień";};
+  upd=()=>{const p=at(tt);$("pInfo").textContent=fmtTs(tt)+" · "+(p.gap?"brak pomiaru":fmtV(p.v));const w=W();
+    if(!drg){if(w){let v=500+(tt-cen)/w*1000;if(v<40||v>960){cen=tt;v=500;}rng.value=Math.round(v);}else rng.value=Math.round((tt-t0)/(t1-t0)*1000);}
+    win();
+    if(MAP){if(!PLAYM)PLAYM=L.circleMarker([p.lat,p.lon],{radius:9,color:"#000",weight:3,fillColor:"#fff",fillOpacity:1}).addTo(MAP);else PLAYM.setLatLng([p.lat,p.lon]);}};
+  const fromRng=()=>{const w=W();tt=w?Math.max(t0,Math.min(t1,cen+(rng.value-500)/1000*w)):t0+(t1-t0)*rng.value/1000;};
+  const edge=()=>{clearInterval(edgeT);edgeT=null;const w=W();if(!drg||!w)return;const v=+rng.value;if(v>970||v<30){const dir=v>970?1:-1;
+    edgeT=setInterval(()=>{if(!drg){clearInterval(edgeT);edgeT=null;return;}cen=Math.max(t0,Math.min(t1,cen+dir*w*0.03));fromRng();upd();center();},60);}};
+  rng.addEventListener("pointerdown",()=>{drg=true;});
+  const endDrg=()=>{if(!drg)return;drg=false;clearInterval(edgeT);edgeT=null;cen=tt;upd();};
+  rng.addEventListener("pointerup",endDrg);rng.addEventListener("pointercancel",endDrg);rng.addEventListener("change",endDrg);
+  rng.addEventListener("touchend",endDrg);
+  rng.oninput=()=>{fromRng();upd();center();edge();};
+  $("pSpd").addEventListener("change",()=>{cen=tt;upd();});
   window.__seek=t=>{if(playing)return;tt=t;upd();center();};
   const loop=ts=>{if(!playing)return;const dt=last?ts-last:0;last=ts;tt+=dt*(+$("pSpd").value);if(tt>=t1){tt=t1;playing=false;$("pBtn").textContent="▶";}
     upd();center();if(playing)requestAnimationFrame(loop);};
