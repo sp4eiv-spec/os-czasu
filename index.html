@@ -116,6 +116,7 @@ svg{display:block;width:100%;height:auto}
 .odpick{flex-wrap:wrap;gap:6px 12px;margin:4px 0 8px;font-size:13px}
 .odtop{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.odchip{border:2px solid #999;border-radius:12px;padding:1px 8px;font-size:12px}
 .odzm{display:inline-flex;gap:3px;margin-right:6px}
+.alm2{display:flex;align-items:center;gap:2px;white-space:nowrap;background:#fff;border:2px solid #c92a2a;border-radius:11px;padding:0 5px 0 2px;height:20px;font-size:11px;box-shadow:0 1px 3px rgba(0,0,0,.4);transform:translateY(-1px)}.alm2 b{font-size:10px;color:#c92a2a}.alm2.alSel{background:#c92a2a}.alm2.alSel b{color:#fff}.alm2.alNo{border-style:dashed;opacity:.8}
 .alm{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #c92a2a;display:flex;align-items:center;justify-content:center;font-size:11px;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 @media (prefers-reduced-motion:reduce){.odi,.odb,.odp,.odline,.odnow circle,.oda .odc{animation:none!important;stroke-dashoffset:0}}
 a.btn{display:inline-block;text-decoration:none;color:inherit}a.btn.pri{color:#fff}
@@ -440,7 +441,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 16:30";
+const APPVER="5.12.2026 21:45";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -1811,35 +1812,66 @@ async function weatherDay(k,lat,lon){const key="wx:"+k;let w=IDB?await kvGet(key
     if(IDB)await kvSet(key,w);}catch(e){}
   return w;}
 
-/* ---------- alarmy OSP: miejscowość z treści → remiza ---------- */
+/* ---------- alarmy OSP (SelektAlarm, całe woj. warmińsko-mazurskie): jednostka → remiza ---------- */
 const ALRC=new Map();
-function alarmTowns(a){const t=[a.ti,a.tx,a.sub,a.ln].filter(Boolean).join(" ");
+/* „Syrena: Reszel (631) Kętrzyn (47) Warm-Maz (14)” → {town,code,pow,unc} */
+function parseSyr(a){const t=[a.tx,a.ti,a.sub].filter(Boolean).join(" ");
+  const k=t.match(/(?:Syrena|Alarm)\s*:?\s*(\d{2,4})\s+([^()\d]+?)\s*\((\d{1,3})\)/i);if(k)return {town:null,code:k[1],pow:k[2].trim(),unc:true};
+  const m=t.match(/(?:Syrena|Alarm)\s*:?\s*(.+?)\s*\((\d{2,4})\)\s*(.+?)\s*\((\d{1,3})\)/i);if(!m)return null;
+  let n=m[1].trim(),unc=/\?$/.test(n);n=n.replace(/\?+$/,"").trim();
+  if(/^\d+$/.test(n)||!n)return {town:null,code:m[2],pow:m[3].trim(),unc:true};
+  return {town:n,code:m[2],pow:m[3].trim(),unc};}
+function alarmTowns(a){const p=parseSyr(a);if(p)return p.town&&!p.unc?[p.town]:[];
+  const t=[a.ti,a.tx,a.sub,a.ln].filter(Boolean).join(" ");
   const c=new Set();const re=/\b([A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+(?:[ -][A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+)?)\b/g;let m;
-  while((m=re.exec(t)))if(!/^(Alarm|Pożar|Wyjazd|Zdarzenie|Miejscowość|Gmina|Powiat|Ulica|Ul|OSP|PSP|KSRG|JRG|SK|KP|KPP|Policja|Pogotowie|Ratownictwo|Wypadek|Kolizja|Zadysponowanie|Godz|Dnia|Uwaga|Selekt|SelektAlarm|Test|Inne|Plama|Drzewo|Pomoc|Zagrożenie)$/i.test(m[1]))c.add(m[1]);
+  while((m=re.exec(t)))if(!/^(Alarm|Syrena|Pożar|Wyjazd|Zdarzenie|Miejscowość|Gmina|Powiat|Ulica|Ul|OSP|PSP|KSRG|JRG|SK|KP|KPP|Policja|Pogotowie|Ratownictwo|Wypadek|Kolizja|Zadysponowanie|Godz|Dnia|Uwaga|Selekt|SelektAlarm|Test|Inne|Plama|Drzewo|Pomoc|Zagrożenie|Warm|Maz)$/i.test(m[1]))c.add(m[1]);
   return [...c].slice(0,6);}
-async function alarmPlace(a){
-  for(const town of alarmTowns(a)){const nk=normPL(town);
-    const own=PLACES.find(p=>(p.kind==="OSP / remiza"||/remiza|osp/i.test(p.name))&&normPL(p.name).includes(nk));
-    if(own)return {lat:own.lat,lon:own.lon,town,src:"Twoje miejsce: "+own.name};
+function powOk(f,pow){if(!pow)return true;const c=normPL((f.properties.county||"")+" "+(f.properties.city||""));const p=normPL(pow);
+  return c.includes(p.slice(0,Math.max(2,Math.min(4,p.length-1))));}
+async function overpassFS(la,lo){
+  const q=`[out:json][timeout:20];nwr(around:3000,${la},${lo})["amenity"="fire_station"];out center 10;`;
+  const o=await(await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:AbortSignal.timeout(25000)})).json();
+  return (o.elements||[]).map(e=>{const y=e.lat??e.center?.lat,x=e.lon??e.center?.lon;return {lat:y,lon:x,name:(e.tags&&(e.tags.name||e.tags.operator))||"",d:hav(la,lo,y,x)};}).filter(e=>e.lat!=null).sort((a,b)=>a.d-b.d);}
+async function alarmPlace(a){const ps=parseSyr(a),pow=ps?ps.pow:"";
+  for(const town of alarmTowns(a)){const nk=normPL(town)+"|"+normPL(pow);
+    const own=PLACES.find(p=>(p.kind==="OSP / remiza"||/remiza|osp/i.test(p.name))&&normPL(p.name).includes(normPL(town)));
+    if(own)return {lat:own.lat,lon:own.lon,town,src:"Twoje miejsce: "+own.name,fs:true};
     if(ALRC.has(nk)){const r=ALRC.get(nk);if(r)return r;continue;}
-    let r=IDB?await kvGet("alr:"+nk):undefined;
+    let r=IDB?await kvGet("alr2:"+nk):undefined;
     if(r===undefined){r=null;
-      try{const o=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(town)}&osm_tag=place&limit=5&lat=54.17&lon=21.14`,{signal:AbortSignal.timeout(15000)})).json();
-        const pl=(o.features||[]).find(f=>normPL(f.properties.name||"")===nk&&hav(54.17,21.14,f.geometry.coordinates[1],f.geometry.coordinates[0])<60000);
-        if(pl){const [lo,la]=pl.geometry.coordinates;
-          const q=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent("straż pożarna "+town)}&osm_tag=amenity:fire_station&limit=8&lat=${la}&lon=${lo}`,{signal:AbortSignal.timeout(15000)})).json();
-          const fs=(q.features||[]).map(f=>({f,d:hav(la,lo,f.geometry.coordinates[1],f.geometry.coordinates[0])})).filter(x=>x.d<2500).sort((a,b)=>a.d-b.d)[0];
-          if(fs)r={lat:fs.f.geometry.coordinates[1],lon:fs.f.geometry.coordinates[0],town,src:"remiza (OpenStreetMap)"+(fs.f.properties.name?": "+fs.f.properties.name:"")};}}
+      try{const o=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(town+(pow?" "+pow:""))}&osm_tag=place&limit=10&lat=53.8&lon=20.8&lang=default`,{signal:AbortSignal.timeout(15000)})).json();
+        const cand=(o.features||[]).filter(f=>{const [x,y]=f.geometry.coordinates;return y>53.05&&y<54.5&&x>19.0&&x<22.95&&normPL(f.properties.name||"")===normPL(town);});
+        const pl=cand.find(f=>powOk(f,pow))||cand[0];
+        if(pl){const [lo,la]=pl.geometry.coordinates;let fs=null;
+          try{fs=(await overpassFS(la,lo)).find(e=>e.d<3000);}catch(e){}
+          if(!fs){try{const q=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent("straż pożarna "+town)}&osm_tag=amenity:fire_station&limit=8&lat=${la}&lon=${lo}`,{signal:AbortSignal.timeout(15000)})).json();
+            const f=(q.features||[]).map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],name:f.properties.name||"",d:hav(la,lo,f.geometry.coordinates[1],f.geometry.coordinates[0])})).filter(x=>x.d<3000).sort((a,b)=>a.d-b.d)[0];if(f)fs=f;}catch(e){}}
+          r=fs?{lat:fs.lat,lon:fs.lon,town,src:"remiza (OpenStreetMap)"+(fs.name?": "+fs.name:""),fs:true}
+             :{lat:la,lon:lo,town,src:"remizy brak w OpenStreetMap – pokazano środek miejscowości",fs:false};}}
       catch(e){r=undefined;}
-      if(r!==undefined&&IDB)await kvSet("alr:"+nk,r);}
+      if(r!==undefined&&IDB)await kvSet("alr2:"+nk,r);}
     ALRC.set(nk,r||null);if(r)return r;}
   return null;}
-function alarmText(a){return [a.ti,a.tx].filter(Boolean).join(" – ");}
-async function drawAlarms(k,tok){const ev=(await phDay(k)).filter(e=>e.ty==="alarm");if(!ev.length||!MAP||!window.L)return;
-  const g=L.layerGroup().addTo(MAP);
-  for(const a of ev){const p=await alarmPlace(a);if(tok!==renderTok)return;if(!p)continue;
-    L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="alm">🚒</div>`,iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:600}).addTo(g)
-      .bindPopup(`<b>Alarm OSP</b> · ${dayLabel(k)}<br><b>${fmtT(a.t)}</b> – ${esc(p.town)}<br>${esc(alarmText(a)).slice(0,300)}<br><span style="color:#666">${esc(p.src)}</span>`);}}
+function alarmText(a){const p=parseSyr(a);if(p)return (p.town?p.town+(p.unc?" (?)":""):"jednostka nr "+p.code)+" · nr "+p.code+" · powiat "+p.pow;return [a.ti,a.tx].filter(Boolean).join(" – ");}
+/* dziennik wszystkich alarmów (dopisuje się z kolejnych dni) */
+async function alarmLog(){let L0=(IDB&&await kvGet("alrLog"))||{d:{},ev:[]};const today=dateKey();let ch=false;
+  for(let i=0;i<120;i++){const d=new Date();d.setDate(d.getDate()-i);const k=dateKey(d.getTime());if(L0.d[k]&&i>1)continue;
+    let a=null;try{a=IDB?await kvGet("ph:"+k):null;}catch(e){}if(!a){continue;}
+    const ev=a.filter(e=>e.ty==="alarm");L0.ev=L0.ev.filter(e=>dateKey(e.t)!==k);
+    const seen=[];for(const e of ev.sort((x,y)=>x.t-y.t)){const s=(e.tx||"")+(e.ti||"");if(seen.some(z=>z.s===s&&Math.abs(z.t-e.t)<10*60e3))continue;seen.push({s,t:e.t});L0.ev.push({t:e.t,ti:e.ti,tx:e.tx,sub:e.sub,p:e.p});}
+    L0.d[k]=1;ch=true;}
+  L0.ev.sort((a,b)=>a.t-b.t);if(ch&&IDB)await kvSet("alrLog",L0);return L0.ev;}
+let ALG=null;
+async function drawAlarms(k,tok){if(!MAP||!window.L)return;const ev=await alarmLog();
+  if(ALG){try{MAP.removeLayer(ALG);}catch(e){}}const g=ALG=L.layerGroup().addTo(MAP);
+  const grp=new Map();
+  for(const a of ev){const p=await alarmPlace(a);if(tok!==renderTok||ALG!==g)return;if(!p)continue;
+    const key=p.lat.toFixed(4)+","+p.lon.toFixed(4);if(!grp.has(key))grp.set(key,{p,a:[]});grp.get(key).a.push(a);}
+  const fd=t=>{const d=new Date(t);return String(d.getDate()).padStart(2,"0")+"."+String(d.getMonth()+1).padStart(2,"0")+" "+fmtT(t);};
+  for(const {p,a} of grp.values()){const last=a[a.length-1];const sel=a.some(x=>dateKey(x.t)===k);
+    const list=a.slice().reverse().slice(0,30).map(x=>`<b>${fd(x.t)}.${String(new Date(x.t).getFullYear())}</b> – ${esc(alarmText(x))}`).join("<br>");
+    L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="alm2${sel?" alSel":""}${p.fs?"":" alNo"}"><span>🚨</span><b>${fd(last.t)}${a.length>1?" ·"+a.length:""}</b></div>`,iconSize:[0,0],iconAnchor:[11,11]}),zIndexOffset:sel?900:600}).addTo(g)
+      .bindPopup(`<b>🚨 OSP ${esc(p.town)}</b> – zadysponowania (${a.length}):<br>${list}${a.length>30?"<br>…":""}<br><span style="color:#666">${esc(p.src)}</span>`);}}
 
 /* ---------- budowa pasów ---------- */
 const ODL=[
