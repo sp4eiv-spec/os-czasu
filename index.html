@@ -36,6 +36,7 @@ input[type=file]{display:none}
 .msg{font-size:13px;padding:8px 10px;border-radius:9px;background:color-mix(in srgb,var(--acc) 12%,transparent);margin:8px 0 0;display:none}
 .msg.on{display:block}.msg.err{background:color-mix(in srgb,#d33 16%,transparent)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.tile.pt{position:relative}.tEd{position:absolute;top:4px;right:4px;padding:1px 5px;font-size:12px;line-height:1.3;border-radius:8px;background:transparent;border:1px solid var(--line)}.tAdd{border-style:dashed;background:transparent;color:var(--mut);text-align:center;cursor:pointer;font:inherit}.tAdd .v{font-size:22px;line-height:1.1;color:var(--mut)}
 .tile{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .tile .k{color:var(--mut);font-size:12px}.tile.pt .v{font-size:13px;font-weight:600}.tile .v{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}.tile .s{color:var(--mut);font-size:12px}
 #map{height:44vh;min-height:240px;border-radius:10px;border:1px solid var(--line)}
@@ -442,7 +443,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 22:10";
+const APPVER="5.12.2026 22:20";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -851,9 +852,9 @@ async function show(k,keepView){
       a.last={st,en,open,live};pAgg.set(g,a);}else{oT+=dt;oN++;}}
   const dw=t=>dateKey(t)===dateKey(Date.now())?"dziś":dateKey(t)===dayShift(dateKey(Date.now()),-1)?"wczoraj":wdS(t)+" "+new Date(t).toLocaleDateString("pl-PL",{day:"numeric",month:"numeric"});
   const placeTiles=(PERIOD?tileList().filter(g=>pAgg.has(g)):tileList()).map((g,ti)=>{const a=pAgg.get(g);
-    if(!a)return `<div class="tile pt"><div class="k"><span class="sw" style="background:${ccol("stay")}"></span>${esc(g)}</div><div class="v">0 min</div><div class="s">w tym dniu</div><div class="s" style="margin-top:4px" data-tlast="${esc(g)}">ostatni pobyt: …</div></div>`;
+    if(!a)return `<div class="tile pt"><button class="tEd" data-tedit="${esc(g)}" title="Edytuj to miejsce">✏️</button><div class="k"><span class="sw" style="background:${ccol("stay")}"></span>${esc(g)}</div><div class="v">0 min</div><div class="s">w tym dniu</div><div class="s" style="margin-top:4px" data-tlast="${esc(g)}">ostatni pobyt: …</div></div>`;
     const L=a.last;
-    return `<div class="tile pt"><div class="k"><span class="sw" style="background:${ccol("stay")}"></span>${esc(g)}</div>
+    return `<div class="tile pt"><button class="tEd" data-tedit="${esc(g)}" title="Edytuj to miejsce">✏️</button><div class="k"><span class="sw" style="background:${ccol("stay")}"></span>${esc(g)}</div>
       <div class="v">${fmtDur(a.t)}</div><div class="s">w tym dniu${a.n>1?" · "+a.n+" razy":""}</div>
       <div class="s" style="margin-top:4px">ostatni pobyt: <b>${L.open?"co najmniej ":""}${fmtDur((L.en-L.st)/1000)}</b><br>${dw(L.st)} ${fmtT(L.st)} – ${L.live?"teraz "+fmtT(L.en):L.open?"nadal":dw(L.en)+" "+fmtT(L.en)}</div></div>`;}).join("");
   const ct=c=>c==="stay"?(oT>0?tile("Pobyty – inne miejsca",fmtDur(oT),oN+(oN===1?" miejsce":oN%10>=2&&oN%10<=4&&(oN%100<12||oN%100>14)?" miejsca":" miejsc"),"stay"):""):agg[c].t>0?tile(c==="drive"?"Jazda (pojazdem)":c==="walk"?"Pieszo":CLS[c].n,fmtDur(agg[c].t),fmtKm(agg[c].d),c):"";
@@ -862,7 +863,7 @@ async function show(k,keepView){
   let h=(PERIOD?periodBanner():"")+gapWarn(k,A)+`<div class="card"><div class="tiles">
     ${tile("W ruchu",fmtKm(mvD),fmtDur(mvT)+(agg.drive.t&&foot?`<br>autem ${fmtDur(agg.drive.t)} · pieszo ${fmtDur(foot)}`:""))}
     ${tile("Maks. prędkość",fmtV(mx),mxAt!=null?"o "+fmtTs(P[mxAt].t):"")}
-    ${ct("drive")}${ct("walk")}${ct("run")}${ct("bike")}${placeTiles}${ct("stay")}
+    ${ct("drive")}${ct("walk")}${ct("run")}${ct("bike")}${placeTiles}${PERIOD?"":`<button class="tile tAdd" data-tadd="1" title="Dodaj miejsce z własnym kafelkiem"><div class="v">＋</div><div class="s">Dodaj miejsce<br>(np. KP Korsze, działka)</div></button>`}${ct("stay")}
     ${(()=>{const ds=dayStyle(segs);return ds==null?"":`<div class="tile"><div class="k">Styl jazdy</div><div class="v" style="color:${scoreCol(ds)}">${ds}%</div><div class="s">${scoreTxt(ds)}</div></div>`;})()}
     ${tile("Zdarzenia",ec.brake+ec.accel+ec.corner,`<span class="dot" style="background:${EVC.brake}"></span>${ec.brake} <span class="dot" style="background:${EVC.accel}"></span>${ec.accel} <span class="dot" style="background:${EVC.corner}"></span>${ec.corner}`)}
   </div><p class="note" style="margin:8px 0 0">${qual}${A.dop<0.5?" · <b>zdarzenia jazdy wymagają prędkości z odbiornika (GPS Logger: CSV/GPX z polem speed, interwał 1 s)</b>":""}</p></div>`;
@@ -1776,6 +1777,12 @@ function histShow(c){const R=$("hRes");const H=c.hits.slice().sort((a,b)=>b.t0-a
     <div class="scroll"><table><tr><th>Dzień</th><th>Od – do</th><th>Czas</th></tr>${H.map((s,i)=>`<tr data-hv="${i}" style="cursor:pointer"><td>${dayLabel(dateKey(s.t0))}</td><td>${span(s)}</td><td>${s.open?"co najmniej ":""}${fmtDur(dur(s))}</td></tr>`).join("")}</table></div>
     <p class="note">Dotknij wiersza, aby otworzyć ten dzień na osi czasu. Pobyty trwające przez północ są liczone w całości.</p>`;
   R.querySelectorAll("[data-hv]").forEach(tr=>tr.onclick=async()=>{const s=H[+tr.dataset.hv];closeDlg();PERIOD=null;$("sumView").style.display="none";$("view").style.display="";cur=dateKey(s.t0);$("daySel").value=cur;await show(cur);if(MAP)MAP.setView([s.lat,s.lon],16);});}
+
+/* kafelki miejsc: edycja ✏️ i dodawanie ＋ */
+document.addEventListener("click",e=>{const ed=e.target.closest("[data-tedit]"),ad=e.target.closest("[data-tadd]");if(!ed&&!ad)return;e.preventDefault();e.stopPropagation();
+  if(ad){editPlace(null,{back:"close"});return;}
+  const g=ed.dataset.tedit;const ps=PLACES.filter(p=>tileOf(p)===g);
+  if(ps.length===1)editPlace(ps[0],{back:"close"});else $("bPlaces").onclick();},true);
 /* ================= OŚ DNIA – pozioma oś czasu z danymi telefonu (aplikacja Oś czasu-EIV) ================= */
 const PHF="Oś czasu – telefon";
 const PHC=new Map();
