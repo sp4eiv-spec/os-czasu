@@ -443,13 +443,14 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 22:35";
+const APPVER="5.12.2026 22:50";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
   try{await idbOpen();const ix=await kvGet("index");if(ix&&ix.days)INDEX={days:ix.days};PLACES=(await kvGet("places"))||[];await defPlaces();CALLS=(await kvGet("calls"))||[];
     let per=false;try{per=navigator.storage&&navigator.storage.persist?await navigator.storage.persist():false;}catch(e){}
-    st.textContent="Dane w telefonie"+(per?" (trwałe)":"")+" · wersja "+APPVER;}
+    st.innerHTML="Dane w telefonie"+(per?" (trwałe)":"")+" · wersja "+APPVER+' · <a href="#" id="bReload">⟳ odśwież</a>';
+    $("bReload").onclick=e=>{e.preventDefault();hardReload();};}
   catch(e){IDB=null;st.textContent="Brak zapisu – dane do zamknięcia strony";}
   refreshDays();
   recalcAll();
@@ -1579,12 +1580,17 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.service
 (async()=>{await initStore();driveUI();
   setTimeout(eivBanner,500);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
   if(proxyFromHash())return;
-  if((driveReady()||proxyOk())&&D.syncAuto&&(tokOk()||proxyOk()))driveSync(false);})();
+  if(proxyOk()||(driveReady()&&D.syncAuto&&tokOk()))driveSync(false);})();
 setInterval(driveUI,60000);
 /* samoczynne odświeżanie: co 5 minut i po powrocie do aplikacji (tylko gdy logowanie Google jest ważne) */
-function autoSync(){if(document.visibilityState==="visible"&&(driveReady()||proxyOk())&&D.syncAuto&&(tokOk()||proxyOk())&&!syncing)driveSync(false);}
-setInterval(autoSync,300000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-(D.lastSync||0)>120000)autoSync();});
+function autoSync(){if(document.visibilityState!=="visible"||syncing)return;if(proxyOk()||(driveReady()&&D.syncAuto&&tokOk()))driveSync(false);}
+/* nowa wersja strony na serwerze → przeładuj sama (gdy nie ma otwartego okna) */
+async function hardReload(){try{const r=await navigator.serviceWorker?.getRegistration();if(r)await r.update();}catch(e){}location.replace(location.pathname+"?v="+Date.now()+location.hash);}
+async function checkUpd(){try{const t=await(await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"})).text();const v=(t.match(/APPVER="([^"]+)"/)||[])[1];
+  if(v&&v!==APPVER){if($("dlg").classList.contains("on"))return;msg("Nowa wersja ("+v+") – wczytuję…");setTimeout(hardReload,800);}}catch(e){}}
+setInterval(()=>{autoSync();checkUpd();},300000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")return;checkUpd();if(Date.now()-(D.lastSync||0)>60000)autoSync();});
+setTimeout(checkUpd,3000);
 
 /* jednorazowe ustawienie programu Dysku z linku: …/os-czasu/#proxy=<adres>&k=<klucz> (część po # nie trafia do żadnego serwera) */
 function proxyFromHash(){const h=location.hash.slice(1);if(!h.includes("proxy="))return false;const p=new URLSearchParams(h);
