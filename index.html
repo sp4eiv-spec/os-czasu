@@ -443,11 +443,11 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 22:20";
+const APPVER="5.12.2026 22:35";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
-  try{await idbOpen();const ix=await kvGet("index");if(ix&&ix.days)INDEX={days:ix.days};PLACES=(await kvGet("places"))||[];CALLS=(await kvGet("calls"))||[];
+  try{await idbOpen();const ix=await kvGet("index");if(ix&&ix.days)INDEX={days:ix.days};PLACES=(await kvGet("places"))||[];await defPlaces();CALLS=(await kvGet("calls"))||[];
     let per=false;try{per=navigator.storage&&navigator.storage.persist?await navigator.storage.persist():false;}catch(e){}
     st.textContent="Dane w telefonie"+(per?" (trwałe)":"")+" · wersja "+APPVER;}
   catch(e){IDB=null;st.textContent="Brak zapisu – dane do zamknięcia strony";}
@@ -463,6 +463,11 @@ async function recalcAll(force){if(!IDB)return;try{if(!force&&(await kvGet("anav
   const sel=$("daySel");if(sel){const v=sel.value;[...sel.options].forEach(o=>{const s=INDEX.days[o.value];if(s)o.textContent=dayLabel(o.value)+" · "+fmtKm(s.dist||0);});sel.value=v;}}
 async function loadDay(k){if(CACHE.has(k))return CACHE.get(k);if(!IDB)return null;const d=await kvGet("d-"+k);if(d)CACHE.set(k,d);return d||null;}
 async function saveDay(d){CACHE.set(d.date,d);ANA.delete(d.date);INDEX.days[d.date]=summary(d);if(IDB){await kvSet("d-"+d.date,d);await kvSet("index",{days:INDEX.days});}}
+/* miejsca domyślne: KP Korsze (Komisariat Policji, ul. ks. J. Budyna, OpenStreetMap) – dodawane raz; po usunięciu nie wracają */
+async function defPlaces(){try{if(await kvGet("def:kpk"))return;
+  const has=PLACES.some(p=>tileOf(p)==="KP Korsze"||hav(p.lat,p.lon,54.17065,21.13780)<80);
+  if(!has){PLACES.push({id:Date.now(),name:"KP Korsze",kind:"Praca",lat:54.17065,lon:21.13780,r:60,tile:true,tileName:"KP Korsze"});await kvSet("places",PLACES);}
+  await kvSet("def:kpk",1);}catch(e){}}
 async function savePlaces(){if(IDB)await kvSet("places",PLACES);ANA.clear();}
 
 /* ================= analiza ================= */
