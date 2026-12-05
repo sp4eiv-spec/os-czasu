@@ -441,7 +441,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 21:45";
+const APPVER="5.12.2026 22:00";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -1830,7 +1830,9 @@ function powOk(f,pow){if(!pow)return true;const c=normPL((f.properties.county||"
   return c.includes(p.slice(0,Math.max(2,Math.min(4,p.length-1))));}
 async function overpassFS(la,lo){
   const q=`[out:json][timeout:20];nwr(around:3000,${la},${lo})["amenity"="fire_station"];out center 10;`;
-  const o=await(await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:AbortSignal.timeout(25000)})).json();
+  let o=null,err;for(const u of ["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"]){
+    try{const x=await fetch(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:AbortSignal.timeout(20000)});if(!x.ok)throw new Error("HTTP "+x.status);o=await x.json();break;}catch(e){err=e;}}
+  if(!o)throw err||new Error("overpass");
   return (o.elements||[]).map(e=>{const y=e.lat??e.center?.lat,x=e.lon??e.center?.lon;return {lat:y,lon:x,name:(e.tags&&(e.tags.name||e.tags.operator))||"",d:hav(la,lo,y,x)};}).filter(e=>e.lat!=null).sort((a,b)=>a.d-b.d);}
 async function alarmPlace(a){const ps=parseSyr(a),pow=ps?ps.pow:"";
   for(const town of alarmTowns(a)){const nk=normPL(town)+"|"+normPL(pow);
@@ -1843,14 +1845,15 @@ async function alarmPlace(a){const ps=parseSyr(a),pow=ps?ps.pow:"";
         const cand=(o.features||[]).filter(f=>{const [x,y]=f.geometry.coordinates;return y>53.05&&y<54.5&&x>19.0&&x<22.95&&normPL(f.properties.name||"")===normPL(town);});
         const pl=cand.find(f=>powOk(f,pow))||cand[0];
         if(pl){const [lo,la]=pl.geometry.coordinates;let fs=null;
-          try{fs=(await overpassFS(la,lo)).find(e=>e.d<3000);}catch(e){}
+          let ovOk=true;try{fs=(await overpassFS(la,lo)).find(e=>e.d<3000);}catch(e){ovOk=false;}
           if(!fs){try{const q=await(await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent("straż pożarna "+town)}&osm_tag=amenity:fire_station&limit=8&lat=${la}&lon=${lo}`,{signal:AbortSignal.timeout(15000)})).json();
             const f=(q.features||[]).map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],name:f.properties.name||"",d:hav(la,lo,f.geometry.coordinates[1],f.geometry.coordinates[0])})).filter(x=>x.d<3000).sort((a,b)=>a.d-b.d)[0];if(f)fs=f;}catch(e){}}
           r=fs?{lat:fs.lat,lon:fs.lon,town,src:"remiza (OpenStreetMap)"+(fs.name?": "+fs.name:""),fs:true}
-             :{lat:la,lon:lo,town,src:"remizy brak w OpenStreetMap – pokazano środek miejscowości",fs:false};}}
+             :{lat:la,lon:lo,town,src:"remizy brak w OpenStreetMap – pokazano środek miejscowości",fs:false,tmp:!ovOk};}}
       catch(e){r=undefined;}
+      if(r&&r.tmp){ALRC.set(nk,r);return r;}
       if(r!==undefined&&IDB)await kvSet("alr2:"+nk,r);}
-    ALRC.set(nk,r||null);if(r)return r;}
+    if(r!==undefined)ALRC.set(nk,r||null);if(r)return r;}
   return null;}
 function alarmText(a){const p=parseSyr(a);if(p)return (p.town?p.town+(p.unc?" (?)":""):"jednostka nr "+p.code)+" · nr "+p.code+" · powiat "+p.pow;return [a.ti,a.tx].filter(Boolean).join(" – ");}
 /* dziennik wszystkich alarmów (dopisuje się z kolejnych dni) */
