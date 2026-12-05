@@ -443,7 +443,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 23:05";
+const APPVER="5.12.2026 23:20";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -671,7 +671,8 @@ const gkey=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5);
 function tileOf(p){if(p&&p.p)p=p.p;if(!p||!p.name)return null;if(p.tile===false)return null;if(p.tile===true)return (p.tileName||p.name).trim();const n=p.name.trim();
   return (p.kind==="Dom"||/^dom\b/i.test(n))?"Dom":/kpp\s*k[eę]trzyn/i.test(n)?"KPP Kętrzyn":(p.kind==="Praca"||/^praca\b/i.test(n)||/kp\s*korsze/i.test(n))?"KP Korsze":null;}
 function tileList(){const o=[];for(const p of PLACES){const t=tileOf(p);if(t&&!o.includes(t))o.push(t);}const pri=["Dom","KP Korsze","KPP Kętrzyn"];return o.sort((a,b)=>(pri.indexOf(a)<0?9:pri.indexOf(a))-(pri.indexOf(b)<0?9:pri.indexOf(b)));}
-function placeAt(la,lo){let best=null;for(const p of PLACES){const d=hav(la,lo,p.lat,p.lon);if(d<=Math.max(p.r,70)&&(!best||d<best.d))best={p,d};}return best;}
+/* miejsce dla punktu: najpierw miejsca z kafelkiem (Dom, Praca, KPP…), żeby inne nazwane miejsce obok ich nie zasłaniało */
+function placeAt(la,lo){let best=null,bt=null;for(const p of PLACES){const d=hav(la,lo,p.lat,p.lon);if(d<=Math.max(p.r,70)){if(!best||d<best.d)best={p,d};if(tileOf(p)&&(!bt||d<bt.d))bt={p,d};}}return bt||best;}
 async function geocode(la,lo){
   const k=gkey(la,lo);if(GEO.has(k))return GEO.get(k);
   if(IDB){try{const c=await kvGet(k,"geo");if(c){GEO.set(k,c);return c;}}catch(e){}}
