@@ -443,7 +443,7 @@ function fromCols(c,src){const n=c?c.t.length:0,o=new Array(n);const nn=x=>isNaN
   for(let i=0;i<n;i++)o[i]={t:c.t[i],lat:c.lat[i],lon:c.lon[i],sp:nn(c.sp[i]),acc:nn(c.acc[i]),hr:nn(c.hr[i]),ele:nn(c.ele[i]),src};return o;}
 function mergePts(a,b){const all=a.concat(b).filter(p=>isFinite(p.t)&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((x,y)=>x.t-y.t);
   const u=[];for(const p of all){const L=u[u.length-1];if(L&&p.t-L.t<300){if(p.acc!=null&&(L.acc==null||p.acc<L.acc))u[u.length-1]=p;continue;}u.push(p);}return u;}
-const APPVER="5.12.2026 22:50";
+const APPVER="5.12.2026 23:05";
 let CALLS=[];
 async function initStore(){
   const st=$("store");
@@ -465,7 +465,10 @@ async function recalcAll(force){if(!IDB)return;try{if(!force&&(await kvGet("anav
 async function loadDay(k){if(CACHE.has(k))return CACHE.get(k);if(!IDB)return null;const d=await kvGet("d-"+k);if(d)CACHE.set(k,d);return d||null;}
 async function saveDay(d){CACHE.set(d.date,d);ANA.delete(d.date);INDEX.days[d.date]=summary(d);if(IDB){await kvSet("d-"+d.date,d);await kvSet("index",{days:INDEX.days});}}
 /* miejsca domyślne: KP Korsze (Komisariat Policji, ul. ks. J. Budyna, OpenStreetMap) – dodawane raz; po usunięciu nie wracają */
-async function defPlaces(){try{if(await kvGet("def:kpk"))return;
+async function defPlaces(){try{
+  if(!(await kvGet("def:kpk2"))){let ch=false;for(const p of PLACES){if(p.r<90&&hav(p.lat,p.lon,54.17065,21.13780)<120&&(p.kind==="Praca"||p.kind==="Służba"||/praca|kp\s*korsze|komisariat/i.test(p.name+" "+(p.tileName||"")))){p.r=90;ch=true;}}
+    if(ch)await kvSet("places",PLACES);await kvSet("def:kpk2",1);}
+  if(await kvGet("def:kpk"))return;
   const has=PLACES.some(p=>tileOf(p)==="KP Korsze"||hav(p.lat,p.lon,54.17065,21.13780)<80);
   if(!has){PLACES.push({id:Date.now(),name:"KP Korsze",kind:"Praca",lat:54.17065,lon:21.13780,r:60,tile:true,tileName:"KP Korsze"});await kvSet("places",PLACES);}
   await kvSet("def:kpk",1);}catch(e){}}
@@ -668,7 +671,7 @@ const gkey=(la,lo)=>la.toFixed(5)+","+lo.toFixed(5);
 function tileOf(p){if(p&&p.p)p=p.p;if(!p||!p.name)return null;if(p.tile===false)return null;if(p.tile===true)return (p.tileName||p.name).trim();const n=p.name.trim();
   return (p.kind==="Dom"||/^dom\b/i.test(n))?"Dom":/kpp\s*k[eę]trzyn/i.test(n)?"KPP Kętrzyn":(p.kind==="Praca"||/^praca\b/i.test(n)||/kp\s*korsze/i.test(n))?"KP Korsze":null;}
 function tileList(){const o=[];for(const p of PLACES){const t=tileOf(p);if(t&&!o.includes(t))o.push(t);}const pri=["Dom","KP Korsze","KPP Kętrzyn"];return o.sort((a,b)=>(pri.indexOf(a)<0?9:pri.indexOf(a))-(pri.indexOf(b)<0?9:pri.indexOf(b)));}
-function placeAt(la,lo){let best=null;for(const p of PLACES){const d=hav(la,lo,p.lat,p.lon);if(d<=p.r&&(!best||d<best.d))best={p,d};}return best;}
+function placeAt(la,lo){let best=null;for(const p of PLACES){const d=hav(la,lo,p.lat,p.lon);if(d<=Math.max(p.r,70)&&(!best||d<best.d))best={p,d};}return best;}
 async function geocode(la,lo){
   const k=gkey(la,lo);if(GEO.has(k))return GEO.get(k);
   if(IDB){try{const c=await kvGet(k,"geo");if(c){GEO.set(k,c);return c;}}catch(e){}}
